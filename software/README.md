@@ -2,7 +2,12 @@
 
 UV is used for package management. Please consider using uv too. https://docs.astral.sh/uv/
 
-## Fast Classic 1K GUI plugin
+## Experimental Classic 1K GUI plugin
+
+An iPhone comparison reported 21 seconds for the native GUI and 27 seconds for
+this plugin. Timing boundaries are still being confirmed; the plugin is not a
+demonstrated improvement over the native GUI. The single-block key-check path
+uses more BLE command round trips than the GUI's batch-sector key-check path.
 
 Import `plugins/fast-classic-read.plugin.json` in ChameleonUltraGUI under **Tools → Plugins**.
 Import your six-byte-key dictionary under **Saved Cards**, connect the Ultra, place
