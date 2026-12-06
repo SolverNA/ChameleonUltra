@@ -17,11 +17,16 @@ MOCKS = r"""
 
 static picc_14a_tag_t tag;
 static picc_14a_tag_t *p_tag_info = &tag;
-static unsigned scans, selects, resets, auths, reads, feeds, unauths;
+static unsigned scans, selects, resets, auths, reads, feeds, unauths, halts;
 static unsigned fail_select, fail_from, fail_scan;
 static bool crypto_on, readable_b, read_error;
 static uint8_t last_block, trailers[40];
 
+uint8_t read_register_single(uint8_t address) {
+    assert(address == Status2Reg);
+    return crypto_on ? 0x08 : 0;
+}
+void pcd_14a_reader_fast_halt_tag(void) { assert(crypto_on); halts++; }
 void pcd_14a_reader_mf1_unauth(void) { crypto_on = false; unauths++; }
 uint8_t pcd_14a_reader_scan_auto(picc_14a_tag_t *card) {
     assert(!crypto_on);
@@ -60,7 +65,7 @@ static mf1_toolbox_check_keys_of_sectors_out_t out;
 static mf1_key_t keys[3];
 
 static void reset_case(void) {
-    scans = selects = resets = auths = reads = feeds = unauths = 0;
+    scans = selects = resets = auths = reads = feeds = unauths = halts = 0;
     fail_select = fail_from = fail_scan = 0;
     crypto_on = readable_b = read_error = false;
     memset(&out, 0, sizeof(out));
@@ -79,11 +84,11 @@ int main(void) {
     assert(out.found.b[0] == 0xc0 && out.keys[0][0].key[0] == 1
            && out.keys[0][1].key[0] == 101);
     assert(scans == 1 && selects == 4 && auths == 5 && resets == 0);
-    assert(feeds == 5 && unauths == 5 && reads == 1);
+    assert(feeds == 5 && unauths == 5 && reads == 1 && halts == 1);
 
     reset_case(); readable_b = true;
     assert(run() == STATUS_HF_TAG_OK && out.found.b[0] == 0xc0);
-    assert(out.keys[0][1].key[0] == 0xa7 && auths == 2);
+    assert(out.keys[0][1].key[0] == 0xa7 && auths == 2 && halts == 0);
 
     reset_case(); read_error = true;
     assert(run() == STATUS_HF_TAG_OK && out.keys[0][1].key[0] == 101);
@@ -99,6 +104,7 @@ int main(void) {
     reset_case(); memset(&in.mask, 0, sizeof(in.mask));
     assert(run() == STATUS_HF_TAG_OK && reads == 40);
     assert(scans == 1 && selects == 199 && auths == 200 && resets == 0);
+    assert(halts == 79);
     for (unsigned i = 0; i < 40; i++)
         assert(trailers[i] == (i < 32 ? i * 4 + 3 : i * 16 - 369));
     for (unsigned i = 0; i < 10; i++) assert(out.found.b[i] == 0xff);
@@ -129,6 +135,7 @@ def main():
         (root / "rc522.h").write_text(
             "#pragma once\n#include <stdint.h>\n"
             "#define PICC_AUTHENT1A 0x60\n#define PICC_AUTHENT1B 0x61\n"
+            "#define Status2Reg 0x08\n"
             "typedef struct { uint8_t uid; } picc_14a_tag_t;\n"
         )
         test = root / "batch.c"

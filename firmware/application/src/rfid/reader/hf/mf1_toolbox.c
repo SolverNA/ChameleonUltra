@@ -1026,6 +1026,8 @@ inline void mf1_toolbox_report_healthy() {
 }
 
 static uint16_t auth_key_use_522_hw_fast(uint8_t block, uint8_t type, uint8_t *key, bool *have_uid) {
+    // Send encrypted HALT before leaving a successful hardware Crypto1 session.
+    if (read_register_single(Status2Reg) & 0x08) pcd_14a_reader_fast_halt_tag();
     pcd_14a_reader_mf1_unauth();
     if (!*have_uid) {
         if (pcd_14a_reader_scan_auto(p_tag_info) != STATUS_HF_TAG_OK) return STATUS_HF_TAG_NO;
