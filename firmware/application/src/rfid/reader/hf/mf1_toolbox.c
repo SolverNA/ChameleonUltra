@@ -1025,6 +1025,20 @@ inline void mf1_toolbox_report_healthy() {
     while (NRF_LOG_PROCESS());
 }
 
+static uint16_t auth_key_use_522_hw_fast(uint8_t block, uint8_t type, uint8_t *key, bool *have_uid) {
+    pcd_14a_reader_mf1_unauth();
+    if (!*have_uid) {
+        if (pcd_14a_reader_scan_auto(p_tag_info) != STATUS_HF_TAG_OK) return STATUS_HF_TAG_NO;
+        *have_uid = true;
+    } else if (pcd_14a_reader_fast_select(p_tag_info) != STATUS_HF_TAG_OK) {
+        // Keep the original UID when recovering; never merge results from another card.
+        mf1_toolbox_antenna_restart();
+        if (pcd_14a_reader_fast_select(p_tag_info) != STATUS_HF_TAG_OK) return STATUS_HF_TAG_NO;
+    }
+    // Keep hardware Crypto1 active so the caller can read the sector trailer.
+    return pcd_14a_reader_mf1_auth(p_tag_info, type, block, key);
+}
+
 uint16_t mf1_toolbox_check_keys_of_sectors(
     mf1_toolbox_check_keys_of_sectors_in_t *in,
     mf1_toolbox_check_keys_of_sectors_out_t *out
@@ -1046,6 +1060,7 @@ uint16_t mf1_toolbox_check_keys_of_sectors(
     }
 
     uint16_t status = STATUS_HF_TAG_OK;
+    bool have_uid = false;
     bool skipKeyB;
     for (i = 0; i < 40; i++) {
         maskShift = 6 - i % 4 * 2;
@@ -1055,9 +1070,8 @@ uint16_t mf1_toolbox_check_keys_of_sectors(
         if ((maskSector & 0b10) == 0) {
             for (j = 0; j < in->keys_len; j++) {
                 mf1_toolbox_report_healthy();
-                if (status != STATUS_HF_TAG_OK) mf1_toolbox_antenna_restart();
 
-                status = auth_key_use_522_hw(trailerNo, PICC_AUTHENT1A, in->keys[j].key);
+                status = auth_key_use_522_hw_fast(trailerNo, PICC_AUTHENT1A, in->keys[j].key, &have_uid);
                 if (status != STATUS_HF_TAG_OK) { // auth failed
                     if (status == STATUS_HF_TAG_NO) return STATUS_HF_TAG_NO;
                     continue;
@@ -1080,9 +1094,8 @@ uint16_t mf1_toolbox_check_keys_of_sectors(
 
         for (j = 0; j < in->keys_len; j++) {
             mf1_toolbox_report_healthy();
-            if (status != STATUS_HF_TAG_OK) mf1_toolbox_antenna_restart();
 
-            status = auth_key_use_522_hw(trailerNo, PICC_AUTHENT1B, in->keys[j].key);
+            status = auth_key_use_522_hw_fast(trailerNo, PICC_AUTHENT1B, in->keys[j].key, &have_uid);
             if (status != STATUS_HF_TAG_OK) { // auth failed
                 if (status == STATUS_HF_TAG_NO) return STATUS_HF_TAG_NO;
                 continue;
