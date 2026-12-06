@@ -33,10 +33,17 @@ uses a shorter, experimental 6 ms timeout. The previous timeout is restored befo
 selection or block reading. Timing must be checked on the actual card; this is not
 yet a compatibility claim for every Classic implementation.
 
-Run the focused host checks with `python3 firmware/tests/test_mf1_batch.py`.
+RF waits use elapsed RTC ticks rather than the BSP counter, which advances every
+10 ms. Completed responses and explicit authentication errors end the wait
+immediately. The earlier 6 ms build using the BSP counter was rejected after a
+hardware run missed one key and the device was returned to the validated build.
+
+Run the focused host checks with `python3 firmware/tests/test_mf1_batch.py` and
+`python3 firmware/tests/test_rc522_wait.py`.
 They cover masks, 4K addressing, Crypto1 session preservation, failed selection,
-and partial results after card loss. Actual performance and card compatibility
-still require hardware measurements; the patch does not change block reading.
+partial results after card loss, RTC wrap, deadlines, and explicit error responses.
+Actual performance and card compatibility still require hardware measurements;
+the patch does not change the block-reading protocol.
 
 # Compatible applications
 

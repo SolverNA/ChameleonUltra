@@ -10,7 +10,7 @@
 #include "rfid_main.h"
 #include "rc522.h"
 #include "bsp_delay.h"
-#include "bsp_time.h"
+#include "app_timer.h"
 #include "app_status.h"
 #include "hex_utils.h"
 #include "crc_utils.h"
@@ -36,7 +36,6 @@ static bool m_reader_is_init = false;
 
 // Communication timeout
 static uint16_t g_com_timeout_ms = DEF_COM_TIMEOUT;
-static autotimer *g_timeout_auto_timer;
 
 // RC522 SPI
 #define SPI_INSTANCE  0 /**< SPI instance index. */
@@ -191,10 +190,6 @@ void pcd_14a_reader_init(void) {
         // Configure to block operation
         errCode = nrf_drv_spi_init(&s_spiHandle, &spiConfig, NULL, NULL);
         APP_ERROR_CHECK(errCode);
-
-        // Initialized timer
-        // This timer is not released after the initialization of the timer, and it always needs to take up
-        g_timeout_auto_timer = bsp_obtain_timer(0);
     }
 }
 
@@ -235,7 +230,6 @@ void pcd_14a_reader_uninit(void) {
     // Make sure that the device has been initialized, and then the anti -initialization
     if (m_reader_is_init) {
         m_reader_is_init = false;
-        bsp_return_timer(g_timeout_auto_timer);
         nrf_drv_spi_uninit(&s_spiHandle);
     }
 }
@@ -278,7 +272,7 @@ uint8_t pcd_14a_reader_bytes_transfer(uint8_t Command, uint8_t *pIn, uint8_t InL
 
     switch (Command) {
         case PCD_AUTHENT:                       //  MiFare certification
-            waitFor = 0x10;                     //  Query the free interrupt logo when the certification card is waiting
+            waitFor = 0x12;                     // Authentication complete or explicit UART error.
             break;
 
         case PCD_TRANSCEIVE:
@@ -305,11 +299,13 @@ uint8_t pcd_14a_reader_bytes_transfer(uint8_t Command, uint8_t *pIn, uint8_t InL
     // Reset the length of the received data
     *pOutLenBit         = 0;
 
-    bsp_set_timer(g_timeout_auto_timer, 0);         // Before starting the operation, return to zero over time counting
+    // The BSP counter advances in 10 ms steps and can expire a short wait prematurely.
+    uint32_t timeout_ticks = APP_TIMER_TICKS(g_com_timeout_ms);
+    uint32_t started_at = app_timer_cnt_get();
 
     do {
         n = read_register_single(ComIrqReg);                // Read the communication interrupt register to determine whether the current IO task is completed!
-        not_timeout = NO_TIMEOUT_1MS(g_timeout_auto_timer, g_com_timeout_ms);
+        not_timeout = app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at) < timeout_ticks;
     } while (not_timeout && (!(n & waitFor)));  // Exit conditions: timeout interruption, interrupt with empty command commands
     // NRF_LOG_INFO("N = %02x\n", n);
 
@@ -318,7 +314,7 @@ uint8_t pcd_14a_reader_bytes_transfer(uint8_t Command, uint8_t *pIn, uint8_t InL
     }
 
     // Whether to receive timeout
-    if (not_timeout) {
+    if (n & waitFor) {
         // First determine whether there is a place where there is an error register
         if (n & 0x02) {
             // Error occur
@@ -515,7 +511,7 @@ uint8_t pcd_14a_reader_bytes_transfer_flags(uint8_t Command, uint8_t *pIn, uint8
 
     switch (Command) {
         case PCD_AUTHENT:                       //  MiFare certification
-            waitFor = 0x10;                     //  Query the free interrupt logo when the certification card is waiting
+            waitFor = 0x12;                     // Authentication complete or explicit UART error.
             break;
 
         case PCD_TRANSCEIVE:
@@ -542,11 +538,12 @@ uint8_t pcd_14a_reader_bytes_transfer_flags(uint8_t Command, uint8_t *pIn, uint8
     // Reset the length of the received data
     *pOutLenBit         = 0;
 
-    bsp_set_timer(g_timeout_auto_timer, 0);         // Before starting the operation, return to zero over time counting
+    uint32_t timeout_ticks = APP_TIMER_TICKS(g_com_timeout_ms);
+    uint32_t started_at = app_timer_cnt_get();
 
     do {
         n = read_register_single(ComIrqReg);                // Read the communication interrupt register to determine whether the current IO task is completed!
-        not_timeout = NO_TIMEOUT_1MS(g_timeout_auto_timer, g_com_timeout_ms);
+        not_timeout = app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at) < timeout_ticks;
     } while (not_timeout && (!(n & waitFor)));  // Exit conditions: timeout interruption, interrupt with empty command commands
     // NRF_LOG_INFO("N = %02x\n", n);
 
@@ -555,7 +552,7 @@ uint8_t pcd_14a_reader_bytes_transfer_flags(uint8_t Command, uint8_t *pIn, uint8
     }
 
     // Whether to receive timeout
-    if (not_timeout) {
+    if (n & waitFor) {
         // First determine whether there is a place where there is an error register
         if (n & 0x02) {
             // Error occur

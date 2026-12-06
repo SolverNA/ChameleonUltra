@@ -1,0 +1,141 @@
+"""Exercise the actual RF wait functions with mocked RTC and RC522 registers."""
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+FIRMWARE = Path(__file__).resolve().parents[1]
+HF = FIRMWARE / "application/src/rfid/reader/hf"
+
+MOCKS = r"""
+#include <assert.h>
+#include "rc522.h"
+#include "app_status.h"
+#define NRF_LOG_INFO(...) ((void)0)
+/* RTC uses 32768 Hz / (prescaler + 1), with SDK rounding. */
+#define APP_TIMER_TICKS(ms) (((uint32_t)(ms) * 16384 + 500) / 1000)
+#define RTC_MASK 0xffffff
+static uint16_t g_com_timeout_ms = 6;
+static uint32_t rtc_start, elapsed, event_at;
+static uint8_t event_irq, error, fifo_len, last_bits;
+static unsigned fifo_reads, crypto_resets;
+
+uint32_t app_timer_cnt_get(void) { return (rtc_start + elapsed) & RTC_MASK; }
+uint32_t app_timer_cnt_diff_compute(uint32_t to, uint32_t from) {
+    return (to - from) & RTC_MASK;
+}
+uint8_t read_register_single(uint8_t reg) {
+    switch (reg) {
+        case ComIrqReg:
+            elapsed += 10;
+            assert(elapsed <= 1000); /* A broken deadline must fail, not hang. */
+            return elapsed >= event_at ? event_irq : 0;
+        case ErrorReg: return error;
+        case FIFOLevelReg: return fifo_len;
+        case Control522Reg: return last_bits;
+        default: assert(0); return 0;
+    }
+}
+void write_register_single(uint8_t reg, uint8_t value) { (void)reg; (void)value; }
+void clear_register_mask(uint8_t reg, uint8_t mask) {
+    if (reg == Status2Reg && mask == 8) crypto_resets++;
+}
+void set_register_mask(uint8_t reg, uint8_t mask) { (void)reg; (void)mask; }
+void write_register_buffer(uint8_t reg, uint8_t *data, uint8_t len) {
+    (void)reg; (void)data; (void)len;
+}
+void read_register_buffer(uint8_t reg, uint8_t *data, uint8_t len) {
+    assert(reg == FIFODataReg && len <= 16);
+    memset(data, 0xa5, len);
+    fifo_reads++;
+}
+"""
+
+CASES = r"""
+static void reset_case(uint32_t start) {
+    rtc_start = start;
+    elapsed = fifo_reads = crypto_resets = 0;
+    event_at = 10000; event_irq = error = last_bits = 0; fifo_len = 2;
+}
+static uint8_t run(unsigned variant, uint8_t cmd, uint16_t capacity,
+                   uint16_t *bits, uint32_t flags) {
+    uint8_t data[16] = {0};
+    if (variant)
+        return pcd_14a_reader_bytes_transfer_flags(cmd, data, 1, data, bits,
+                                                  capacity, flags);
+    return pcd_14a_reader_bytes_transfer(cmd, data, 1, data, bits, capacity);
+}
+int main(void) {
+    uint16_t bits;
+    uint32_t starts[] = {0, 163, RTC_MASK - 30};
+    for (unsigned variant = 0; variant < 2; variant++) {
+        for (unsigned phase = 0; phase < sizeof(starts)/sizeof(starts[0]); phase++) {
+            reset_case(starts[phase]); bits = 999;
+            assert(run(variant, PCD_AUTHENT, 128, &bits, 0) == STATUS_HF_TAG_NO);
+            assert(elapsed >= APP_TIMER_TICKS(6) && elapsed < APP_TIMER_TICKS(6) + 10);
+            assert(bits == 0 && fifo_reads == 0 && crypto_resets == 1);
+
+            /* A completed response wins when the final clock sample crosses the deadline. */
+            reset_case(starts[phase]); event_at = 100; event_irq = 0x10;
+            assert(run(variant, PCD_AUTHENT, 128, &bits, 0) == STATUS_HF_TAG_OK);
+            assert(elapsed == 100 && bits == 0 && crypto_resets == 0);
+        }
+
+        /* ErrIRq alone must end authentication immediately, with its original error. */
+        uint8_t errors[] = {1, 2, 4, 8, 0x10};
+        uint8_t statuses[] = {STATUS_MF_ERR_AUTH, STATUS_HF_ERR_PARITY,
+            STATUS_HF_ERR_CRC, STATUS_HF_COLLISION, STATUS_HF_ERR_STAT};
+        for (unsigned i = 0; i < sizeof(errors); i++) {
+            reset_case(0); event_at = 20; event_irq = 2; error = errors[i];
+            assert(run(variant, PCD_AUTHENT, 128, &bits, 0) == statuses[i]);
+            assert(elapsed == 20 && bits == 0 && fifo_reads == 0 && crypto_resets == 1);
+        }
+
+        reset_case(0); event_at = 20; event_irq = 0x30; last_bits = 4;
+        assert(run(variant, PCD_TRANSCEIVE, 128, &bits, 0) == STATUS_HF_TAG_OK);
+        assert(bits == 12 && fifo_reads == 1 && crypto_resets == 0);
+
+        reset_case(0); event_at = 20; event_irq = 0x30;
+        assert(run(variant, PCD_TRANSCEIVE, 8, &bits, 0) == STATUS_HF_ERR_STAT);
+        assert(bits == 0 && fifo_reads == 0 && crypto_resets == 1);
+
+        reset_case(0); event_at = 20; event_irq = 0x32; error = 4;
+        assert(run(variant, PCD_TRANSCEIVE, 128, &bits, 0) == STATUS_HF_ERR_CRC);
+        assert(bits == 0 && fifo_reads == 0 && crypto_resets == 1);
+    }
+    reset_case(0); event_at = 20; event_irq = 2; error = 1;
+    assert(run(1, PCD_AUTHENT, 128, &bits, PCD_TRANSMIT_FLAG_NO_RESET_MF_CRYPTO1_ON)
+           == STATUS_MF_ERR_AUTH);
+    assert(crypto_resets == 0);
+    return 0;
+}
+"""
+
+
+def main():
+    source = (HF / "rc522.c").read_text()
+    functions = []
+    for name in ("pcd_14a_reader_bytes_transfer", "pcd_14a_reader_bytes_transfer_flags"):
+        start = source.index(f"uint8_t {name}(")
+        end = source.index("\n/**", start)
+        functions.append(source[start:end])
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "netdata.h").write_text("#define PACKED __attribute__((packed))\n")
+        (root / "cmsis_gcc.h").touch()
+        test = root / "wait.c"
+        test.write_text(MOCKS + "\n".join(functions) + CASES)
+        binary = root / "wait-test"
+        subprocess.run(
+            [os.environ.get("CC", "cc"), "-std=gnu11", "-Wall", "-Wextra", "-Werror",
+             "-I", str(root), "-I", str(HF), "-I", str(FIRMWARE / "application/src"),
+             str(test), "-o", str(binary)], check=True,
+        )
+        subprocess.run([str(binary)], check=True)
+    print("RC522 waits: RTC phases/wrap, deadline completion, early errors and RX checks passed")
+
+
+if __name__ == "__main__":
+    main()
