@@ -1038,7 +1038,12 @@ static uint16_t auth_key_use_522_hw_fast(uint8_t block, uint8_t type, uint8_t *k
         if (pcd_14a_reader_fast_select(p_tag_info) != STATUS_HF_TAG_OK) return STATUS_HF_TAG_NO;
     }
     // Keep hardware Crypto1 active so the caller can read the sector trailer.
-    return pcd_14a_reader_mf1_auth(p_tag_info, type, block, key);
+    uint16_t old_timeout = pcd_14a_reader_timeout_get();
+    // shortcut: 6 ms covers both auth exchanges; raise it for cards failing timing calibration.
+    pcd_14a_reader_timeout_set(6);
+    uint16_t status = pcd_14a_reader_mf1_auth(p_tag_info, type, block, key);
+    pcd_14a_reader_timeout_set(old_timeout);
+    return status;
 }
 
 uint16_t mf1_toolbox_check_keys_of_sectors(

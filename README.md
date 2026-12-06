@@ -28,7 +28,10 @@ This branch starts from stock firmware `v2.2.0-64-g5c99d4a`. Command 2012 keeps
 its existing protocol and uses cached-UID selection between key attempts instead
 of resetting the reader after every failed authentication. Hardware Crypto1 is
 retained for sector-trailer reads. If selection fails, the reader is reset and
-the original UID is selected again. RF timeouts are unchanged.
+the original UID is selected again. Only the batch hardware-authentication command
+uses a shorter, experimental 6 ms timeout. The previous timeout is restored before
+selection or block reading. Timing must be checked on the actual card; this is not
+yet a compatibility claim for every Classic implementation.
 
 Run the focused host checks with `python3 firmware/tests/test_mf1_batch.py`.
 They cover masks, 4K addressing, Crypto1 session preservation, failed selection,

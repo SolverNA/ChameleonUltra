@@ -21,7 +21,10 @@ static unsigned scans, selects, resets, auths, reads, feeds, unauths, halts;
 static unsigned fail_select, fail_from, fail_scan;
 static bool crypto_on, readable_b, read_error;
 static uint8_t last_block, trailers[40];
+static uint16_t timeout_ms;
 
+uint16_t pcd_14a_reader_timeout_get(void) { return timeout_ms; }
+void pcd_14a_reader_timeout_set(uint16_t value) { timeout_ms = value; }
 uint8_t read_register_single(uint8_t address) {
     assert(address == Status2Reg);
     return crypto_on ? 0x08 : 0;
@@ -29,27 +32,27 @@ uint8_t read_register_single(uint8_t address) {
 void pcd_14a_reader_fast_halt_tag(void) { assert(crypto_on); halts++; }
 void pcd_14a_reader_mf1_unauth(void) { crypto_on = false; unauths++; }
 uint8_t pcd_14a_reader_scan_auto(picc_14a_tag_t *card) {
-    assert(!crypto_on);
+    assert(!crypto_on && timeout_ms == 25);
     scans++;
     card->uid = 42;
     return fail_scan ? STATUS_HF_TAG_NO : STATUS_HF_TAG_OK;
 }
 uint8_t pcd_14a_reader_fast_select(picc_14a_tag_t *card) {
-    assert(!crypto_on && card->uid == 42);
+    assert(!crypto_on && card->uid == 42 && timeout_ms == 25);
     selects++;
     return selects == fail_select || (fail_from && selects >= fail_from)
         ? STATUS_HF_TAG_NO : STATUS_HF_TAG_OK;
 }
 uint16_t pcd_14a_reader_mf1_auth(picc_14a_tag_t *card, uint8_t type,
                                uint8_t block, uint8_t *key) {
-    assert(!crypto_on && card->uid == 42);
+    assert(!crypto_on && card->uid == 42 && timeout_ms == 6);
     auths++;
     last_block = block;
     crypto_on = key[0] == (type == PICC_AUTHENT1A ? 1 : 101);
     return crypto_on ? STATUS_HF_TAG_OK : STATUS_MF_ERR_AUTH;
 }
 uint16_t pcd_14a_reader_mf1_read(uint8_t block, uint8_t *data) {
-    assert(crypto_on && block == last_block);
+    assert(crypto_on && block == last_block && timeout_ms == 25);
     trailers[reads++] = block;
     memset(data, 0, 16);
     if (readable_b) memset(data + 10, 0xa7, 6);
@@ -68,6 +71,7 @@ static void reset_case(void) {
     scans = selects = resets = auths = reads = feeds = unauths = halts = 0;
     fail_select = fail_from = fail_scan = 0;
     crypto_on = readable_b = read_error = false;
+    timeout_ms = 25;
     memset(&out, 0, sizeof(out));
     memset(keys, 0, sizeof(keys));
     keys[0].key[0] = 99; keys[1].key[0] = 1; keys[2].key[0] = 101;
@@ -75,7 +79,11 @@ static void reset_case(void) {
     in.mask.b[0] = 0x3f;
     in.keys = keys; in.keys_len = 3;
 }
-static uint16_t run(void) { return mf1_toolbox_check_keys_of_sectors(&in, &out); }
+static uint16_t run(void) {
+    uint16_t result = mf1_toolbox_check_keys_of_sectors(&in, &out);
+    assert(timeout_ms == 25);
+    return result;
+}
 
 int main(void) {
     assert(sizeof(out) == 490);
