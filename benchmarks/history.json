@@ -268,24 +268,24 @@
     }
   },
   "later_user_report": {
-    "interpretation": "pending",
+    "interpretation": "confirmed_by_user",
     "measurements": [
       {
         "raw_label": "cardread",
         "seconds": 2.44,
-        "interpretation": "pending"
+        "interpretation": "Нажал «Прочитать карту» → появилась структура/блоки"
       },
       {
         "raw_label": "correctkeyssearch",
         "seconds": 3,
-        "interpretation": "pending"
+        "interpretation": "Поиск ключей по секторам по словарю, который оптимизировали"
       },
       {
         "raw_label": "carddataread",
         "seconds": 17,
-        "interpretation": "user_reported_known_keys_data_read"
+        "interpretation": "Чтение самих данных с известными ключами"
       }
     ],
-    "note": "Поздние ручные замеры пользователя; смысл первых двух уточняется. Не заменяют подтверждённый исторический iPhone V6 dictionary result 2.7 с."
+    "note": "Поздние ручные замеры пользователя, смысл подтверждён. Поиск ключей около 3 с — поздний повтор того же этапа; исторический iPhone V6 dictionary result 2.7 с сохранён отдельно."
   }
 }
