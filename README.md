@@ -1,128 +1,91 @@
-![logo](docs/images/ultra-logo.png)
+# Chameleon Ultra: ускорение reader, V6
 
-![ultra picture](docs/images/ultra-overview.png)
+Исследовательский fork [ChameleonUltra](https://github.com/RfidResearchGroup/ChameleonUltra).
+Цель — ускорить поиск известных ключей MIFARE Classic из словаря в штатном GUI.
+База: `5c99d4a39b424cc67ae82bbcfc8ba5ec8f69bf9c` (`v2.2.0-64-g5c99d4a`).
+Проверенные исходники V6: `d36f074eee5ab4eecb4110d5a434620d0ba43997`.
+Лицензия и остальной код upstream сохранены; [общая документация](https://github.com/RfidResearchGroup/ChameleonUltra/wiki).
 
-# ChameleonUltra Authorized Distributors
+## Результат и границы
 
-Lyon, France: [Lab401](https://lab401.com/)
+На одной и той же MIFARE Classic 1K штатный ChameleonUltraGUI на iPhone:
+**около 21 → 2.7 с**, без плагина. Это замер пользователя секундомером только поиска ключей.
+Программные измерения V6: USB, чанки по 20, словарь 22 ключа, пять запусков,
+медиана **2.392614537 с**; Linux BLE, чанки по 32, пять запусков — **2.547622716 с**.
+BLE с чанками 32 нельзя строго сравнивать со stock с чанками 20.
+Результаты зависят от карты, порядка ключей, транспорта и размера чанка.
 
-Santa Ana, United States: [Hackerwarehouse](https://hackerwarehouse.com/)
+Проверено: 32/32 ключа в 10 запусках (5 USB + 5 BLE), 128 HALT/select-проб
+без задержек ≥25 мс, восемь безопасных RAW-проверок, полный дамп 1024 байта
+совпал со свежим контрольным дампом. Данные карты и словарь не публикуются.
 
-Hastings, UK: [KSEC](https://labs.ksec.co.uk/product/proxgrind-chameleon-ultra/)
+## Этапы исследования
 
-Montreal, Canada: [TechSecurityTools](https://techsecuritytools.com/product/chameleon-ultra/)
+| Этап | Результат | Решение |
+|---|---|---|
+| Stock | iPhone ~21 с | Контрольная база |
+| GUI-плагин | ~27 с | Отклонён; штатный 2012 уже передаёт пачки |
+| V1 | iPhone ~11 с | Убраны reset после неверного ключа, сохранён Crypto1 |
+| V2 | USB 4.26/4.22 с, затем 31/32 | **Отклонён, выполнен rollback** |
+| V3 | iPhone 4.51 с | Точный RTC вместо счётчика с шагом 10 мс |
+| V4 | Профиль фаз и калибровка | RAM snapshot, GET 2290, 96 байт |
+| V5 | iPhone 3.61 с | IRQ/RTC race guard, batch auth 3 мс |
+| V6 | iPhone 2.7 с | Дождаться TX-complete HALT, исправить RAW no-response |
 
-Shenzhen, China: [Sneaktechnology](https://sneaktechnology.com)
+Все версии, исходные коммиты, численные результаты и причины решений:
+[benchmarks/history.json](benchmarks/history.json). История коммитов сохранена.
+SPI уже работал на 8 МГц; SPI и NFC-частоты не повышались.
+Сохраняются аппаратный Crypto1 для trailer и fallback с повторным выбором той же UID.
+3 мс применяются только к batch-auth: калибровка выполнена на одной карте,
+успешный вызов занимал до 2.136 мс; перед select/read возвращается прежний timeout
+(обычно 25 мс). Это настройка с ограниченной проверкой совместимости.
+TX-only ждёт TxIRq/ошибку с пределом 25 мс независимо от RAW RX timeout 0/1 мс.
 
-Guangdong, China: [MTools Tec](https://shop.mtoolstec.com/)
+## Сборка только приложения
 
-Lazada One, Singapore: [Aliexpress by RRG](https://proxgrind.aliexpress.com/store/1101312023)
+Нужны Git, Docker и обычный **полный clone с тегами**, без `--depth` и linked worktree.
+Из корня fork:
 
-# What is it and how to use ?
-
-Read the [available documentation](https://github.com/RfidResearchGroup/ChameleonUltra/wiki).
-
-## Experimental batch key-check optimization
-
-This branch starts from stock firmware `v2.2.0-64-g5c99d4a`. Command 2012 keeps
-its existing protocol and uses cached-UID selection between key attempts instead
-of resetting the reader after every failed authentication. Hardware Crypto1 is
-retained for sector-trailer reads. If selection fails, the reader is reset and
-the original UID is selected again. Only the batch hardware-authentication command
-uses a shorter, experimental 3 ms timeout. The previous timeout is restored before
-selection or block reading. Timing must be checked on the actual card; this is not
-yet a compatibility claim for every Classic implementation.
-
-RF waits use elapsed RTC ticks rather than the BSP counter, which advances every
-10 ms. Completed responses and explicit authentication errors end the wait
-immediately. The earlier 6 ms build using the BSP counter was rejected after a
-hardware run missed one key and the device was returned to the validated build.
-
-With the validated 6 ms RTC build, single-authentication calibration on one test
-card covered all 16 sectors three times over each of USB and BLE: all 48 successful
-calls per transport took 34–35 ticks (2.075–2.136 ms), and all 48 deliberately wrong
-calls took 99–100 ticks. The new 3 ms candidate gives a 49-tick deadline at 16384 Hz,
-14 ticks above the observed maximum complete successful call. Those call timings
-and the inner wait use different boundaries; this is not a general card timing
-guarantee. Subsequent 3 ms USB/BLE batch checks recovered all 32 keys on this card,
-and full 1024-byte dumps matched the earlier validated 6 ms build.
-
-Both RF wait variants re-read IRQ once when the clock expires without a sampled
-completion. This avoids falsely declaring timeout when an interrupt runs between
-the initial IRQ read and the RTC read. It does not restart the wait or alter error
-handling and Crypto1 cleanup flags.
-
-On that 3 ms build, 64 USB selection probes after successful authentication had
-a median of 462 ticks (28.198 ms), with 56 taking at least 25 ms. In contrast,
-64 BLE probes after failed authentication took 50–51 ticks (3.052–3.113 ms), with
-none reaching 25 ms. The TX-only path could return during TxWait before encrypted
-HALT was transmitted. Both transfer variants now wait for TxIRq or an explicit
-error through the existing cleanup path, bounded by the default 25 ms independently
-of a raw command's RX timeout. Byte-aligned and partial-bit no-response calls avoid
-RX FIFO reads and accept a NULL output length. This fix has host coverage only;
-its effect on device timing and card compatibility still requires measurement.
-
-Run the focused host checks with `python3 firmware/tests/test_mf1_batch.py` and
-`python3 firmware/tests/test_rc522_wait.py`.
-They cover masks, 4K addressing, Crypto1 session preservation, failed selection,
-partial results after card loss, RTC wrap, deadlines, and explicit error responses.
-Actual performance and card compatibility still require hardware measurements;
-the patch does not change the block-reading protocol.
-
-### Last-batch timing snapshot
-
-Experimental GET command `2290` (`MF1_GET_BATCH_STATS`) accepts an empty request
-and returns status `SUCCESS` with 96 bytes: 24 big-endian `uint32` fields in this order:
-
-```text
-schema_version, valid, batch_id, tick_hz, batch_status, input_keys, unique_keys, total_ticks,
-scan_count, scan_ticks, fast_select_count, fast_select_ticks, auth_count, auth_ticks,
-cleanup_count, cleanup_ticks, trailer_read_count, trailer_read_ticks, recovery_count, recovery_ticks,
-auth_ok, auth_fail, halt_count, select_failures
+```sh
+docker pull ghcr.io/rfidresearchgroup/chameleonultra-fw-builder@sha256:64fc299081453440d88dbc03b13cd39a63154830d62de744fb291f74c3fa9efc
+./tools/reader/build.sh
 ```
 
-Schema is 1. Before the first batch, `valid` is 0. Each completed batch toolbox
-invocation by command 2012, including an early failure, replaces the snapshot and increments `batch_id` modulo
-2^32. GET does not clear it or touch RF, slots or settings. Snapshots contain no
-keys, UID or nonces. The existing command 2012 response remains unchanged.
+Скрипт делает clean/build только `firmware/application` в закреплённом образе,
+без сети, от UID/GID пользователя; root используется только для упаковки и chown ZIP.
+Результат: `firmware/objects/ultra-dfu-app.zip` (Ultra HW 0, app version 1, SD requirement 0x0100).
+Не собираются bootloader/SoftDevice/settings/full image; прошивка устройства не запускается.
+Используется публичный upstream `resource/dfu_key/chameleon.pem`.
+Версия берётся от последнего коммита build inputs, а не README: для V6 это
+`v2.2.0-71-gd36f074`. Изменённые и новые незакоммиченные build inputs отклоняются.
 
-Ticks use the configured app RTC frequency (`tick_hz`, currently 16384 Hz).
-Phase intervals do not overlap: cleanup covers HALT/unauth; recovery covers only
-antenna restart, with retry selection counted under fast_select. `total_ticks`
-covers the toolbox function, including deduplication and watchdog/log processing,
-but excludes the RF before/after hooks and USB/BLE response delivery. RTC differences
-require a batch shorter than one 24-bit wrap (1024 seconds at the current frequency).
-Host checks verify accounting and wrap behavior; profiling overhead and hardware
-timings still require a device measurement.
+## Повторить измерение
 
-# Compatible applications
+Нужны Python 3 и зависимости официального CLI из `software/script/requirements.txt`.
+Закройте GUI; положите свою Classic 1K, для которой словарь содержит все 32 ключа.
+USB или заранее настроенный BLE serial bridge передаются как serial-port:
 
-* [ChameleonUltraGUI](https://github.com/GameTec-live/ChameleonUltraGUI)
-* [MTools BLE](https://github.com/RfidResearchGroup/ChameleonUltra/wiki/mtoolsble)
-* [Mifare Chameleon Tool (iOS only, Beta)](https://apps.apple.com/it/app/mifare-chameleon-tool/id6761231484)
-* [Chameleon Ultra (Sailfish OS only)](https://sailfishos-chum.github.io/apps/harbour-chameleon-ultra)
+```sh
+python3 tools/reader/benchmark.py --selfcheck
+python3 tools/reader/benchmark.py <serial-port> <dictionary.txt> --expected-uid <UID> --chunk-size 20 --runs 3
+```
 
-# Videos
+GET 2290 — экспериментальная диагностика schema 1: 24 big-endian uint32, 96 байт,
+RTC 16384 Гц. Benchmark проверяет capabilities, схему, batch ID, UID и результат 32/32.
+В stdout идут только счётчики/времена/версия; UID, ключи и сообщения ошибок CLI скрыты.
+В `finally` восстанавливаются исходные reader mode/active slot и закрывается порт.
+Wall — сумма RPC 2012; GET stats и контрольные scan в неё не входят. Toolbox ticks
+не включают транспорт и внешние RF hooks. `--selfcheck` не открывает устройство.
 
-*Beware some of the instructions might have changed since recording, check the current documentation when in doubt!*
+## Где изменён код и что дальше
 
-* [Downloading and compiling the official CLI](https://www.youtube.com/watch?v=VGpAeitNXH0)
-* [Downloading ChameleonUltraGUI](https://www.youtube.com/watch?v=rHH7iqbX3nY)
-* [ChameleonUltraGUI features overview](https://www.youtube.com/watch?v=YqE8wyVSse4)
-* [Using ChameleonUltraGUI and the Chameleon Ultra](https://www.youtube.com/watch?v=9jtKNJ5-kVY)
-* [MTools BLE - How to clone a card with ChameleonUltra](https://youtu.be/IvH-xtdW1Wk?si=4exqgAAeJ-kxU3aN)
+- `firmware/application/src/rfid/reader/hf/rc522.c`: RTC/IRQ и TX-complete.
+- `firmware/application/src/rfid/reader/hf/mf1_toolbox.c/.h`: batch-цикл и RAM-профиль.
+- `firmware/application/src/app_cmd.c`, `data_cmd.h`: GET 2290 и wire interface.
+- `firmware/tests/test_mf1_batch.py`, `test_rc522_wait.py`: focused host-проверки.
 
-# Official channels
-
-Where do you find the community?
-* [RFID Hacking community discord server](https://t.ly/d4_C)
-  * Software/chameleon-dev for firmware and clients development discussions
-  * Devices/chameleon-ultra for usage discussions
-* [GameTec_live discord server](https://discord.gg/DJ2A4wxncK)
-
-Other notable projects:
-* [Fantasi](https://fantasi.cloud)
-  * [Discord](https://fantasi.cloud/discord)
-* [chameleon-ultra.js](https://github.com/taichunmin/chameleon-ultra.js/) 
-
-###### Searching for the docs repo? Find it [here](https://github.com/RfidResearchGroup/ChameleonUltraDocs)
+Чтение с уже известными ключами **ещё не ускорено**: 64 RPC 2008 занимают примерно
+2.60 с по USB и 9.60 с по Linux BLE. Следующий этап — batch-read и остальные паузы.
+Дробный auth timeout 2.5 мс (модель экономии ~0.17 с) отложен ради публикации и
+общих reader-оптимизаций. Upstream PR — отдельно; настройку 3 мс нужно рассматривать
+отдельно от общих исправлений и проверять на других картах.

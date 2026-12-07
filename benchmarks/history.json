@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "upstream_base": "5c99d4a39b424cc67ae82bbcfc8ba5ec8f69bf9c",
+  "validated_source": "d36f074eee5ab4eecb4110d5a434620d0ba43997",
+  "scope": "Одна MIFARE Classic 1K; поиск ключей отделён от чтения блоков. Результаты не являются общей гарантией совместимости.",
+  "versions": [
+    {
+      "stage": "stock",
+      "source_commit": "5c99d4a39b424cc67ae82bbcfc8ba5ec8f69bf9c",
+      "status": "baseline",
+      "iphone_stopwatch_seconds": 21,
+      "decisions": [
+        "Сохранить контрольную прошивку и сравнивать полный дамп со свежим baseline."
+      ]
+    },
+    {
+      "stage": "gui-plugin",
+      "source_commits": [
+        "80560668b21b329fd4467cc516e7a514dd21f4f7",
+        "42d0f9b5deab51ae2f05800251427acc2e5c8045"
+      ],
+      "status": "rejected",
+      "iphone_stopwatch_seconds": 27,
+      "decisions": [
+        "Штатный command 2012 уже принимает пачки ключей; TCP-подобный pipeline не нужен.",
+        "Плагин на iPhone медленнее stock (27 против 21 с); продолжить со штатным GUI без плагина."
+      ]
+    },
+    {
+      "stage": "v1",
+      "source_commits": [
+        "ad384355b800eff61e678f7c5ce11dcf81a185f3",
+        "f51f76434a810fa69029af40109d211aa05f6cbb"
+      ],
+      "status": "validated_on_test_card",
+      "iphone_stopwatch_seconds_approx": 11,
+      "usb_median_seconds": 11.067729516999862,
+      "linux_ble_median_seconds": 11.399649309999859,
+      "decisions": [
+        "Вместо reset после каждого неверного ключа использовать cached-UID fast-select с fallback на ту же UID.",
+        "Сохранить аппаратный Crypto1 для trailer; перед повторным выбором аутентифицированной карты посылать HALT."
+      ]
+    },
+    {
+      "stage": "v2",
+      "source_commit": "b477c1e981e632b2e1c81f0a0ab5b19c9f4f2afe",
+      "status": "rejected_rolled_back",
+      "auth_timeout_ms": 6,
+      "usb_runs": [
+        {
+          "run": 1,
+          "found": 32,
+          "seconds": 4.259612226000172
+        },
+        {
+          "run": 2,
+          "found": 32,
+          "seconds": 4.224136938999436
+        },
+        {
+          "run": 3,
+          "found": 31
+        }
+      ],
+      "rollback_verified": true,
+      "decisions": [
+        "Попытка ограничить batch auth до 6 мс при BSP-счётчике с шагом 10 мс.",
+        "Третий запуск нашёл только 31/32; отклонить сборку и восстановить проверенную прошивку."
+      ]
+    },
+    {
+      "stage": "v3",
+      "source_commit": "263d33f045c7cb8090ea0c3395ec4912e5686747",
+      "status": "validated_on_test_card",
+      "auth_timeout_ms": 6,
+      "tick_hz": 16384,
+      "iphone_stopwatch_seconds": 4.51,
+      "usb_median_seconds": 3.9367367739996553,
+      "linux_ble_median_seconds": 4.420368577000772,
+      "decisions": [
+        "Заменить BSP deadline на реальный elapsed RTC с учётом wrap.",
+        "Завершать auth сразу по completion/explicit error, сохранив прежние ошибки и Crypto1 cleanup."
+      ]
+    },
+    {
+      "stage": "v4",
+      "source_commit": "6df50741ae761bbed42f5aa5a413f63eb779f089",
+      "status": "validated_on_test_card",
+      "stats_command": 2290,
+      "stats_schema": 1,
+      "stats_bytes": 96,
+      "tick_hz": 16384,
+      "auth_calibration_per_transport": {
+        "sectors": 16,
+        "repeats": 3,
+        "successes": 48,
+        "wrong_keys": 48,
+        "success_min_ticks": 34,
+        "success_max_ticks": 35,
+        "wrong_min_ticks": 99,
+        "wrong_max_ticks": 100,
+        "auth_timeout_ms": 6
+      },
+      "decisions": [
+        "GET 2290 читает RAM snapshot последнего batch; ответ command 2012 и RF-алгоритм не менять.",
+        "Отдельно измерить успешный и неверный auth на всех 16 секторах по USB и BLE перед сокращением timeout."
+      ]
+    },
+    {
+      "stage": "v5",
+      "source_commit": "26be2cf566667c143c6e866f1daf1b7b094df862",
+      "status": "validated_on_test_card",
+      "auth_timeout_ms": 3,
+      "iphone_stopwatch_seconds": 3.61,
+      "usb_median_seconds": 2.9306039690000034,
+      "linux_ble_median_seconds": 3.0721209000003,
+      "after_success_usb": {
+        "count": 64,
+        "count_ge_25ms": 56,
+        "min_ticks": 50,
+        "median_ticks": 462.0,
+        "max_ticks": 463
+      },
+      "after_failure_linux_ble": {
+        "count": 64,
+        "count_ge_25ms": 0,
+        "min_ticks": 50,
+        "median_ticks": 50.0,
+        "max_ticks": 51
+      },
+      "decisions": [
+        "После истечения deadline повторно прочитать IRQ: SoftDevice preemption могла сделать предыдущую выборку устаревшей.",
+        "Batch auth 3 мс обоснован калибровкой одной карты (успешный вызов максимум 35 ticks = 2.136 мс); остальные timeout восстановить."
+      ]
+    },
+    {
+      "stage": "v6",
+      "source_commit": "d36f074eee5ab4eecb4110d5a434620d0ba43997",
+      "status": "validated_on_test_card",
+      "iphone_stopwatch_seconds": 2.7,
+      "iphone_measurement": "Штатный ChameleonUltraGUI, поиск ключей, секундомер пользователя; без плагина.",
+      "usb": {
+        "chunk_size": 20,
+        "dictionary_keys": 22,
+        "runs_seconds": [
+          2.3926145370023733,
+          2.394413859001361,
+          2.3938989939997555,
+          2.3922772749974683,
+          2.3910790420013655
+        ],
+        "median_wall_seconds": 2.3926145370023733,
+        "median_toolbox_seconds": 2.3148193359375,
+        "median_phase_seconds": {
+          "auth": 1.11871337890625,
+          "cleanup": 0.013916015625,
+          "fast_select": 1.13507080078125,
+          "recovery": 0.0,
+          "scan": 0.0093994140625,
+          "trailer_read": 0.0343017578125
+        },
+        "complete_runs": 5,
+        "keys_found_per_run": 32,
+        "counts_per_run": {
+          "auth_count": 372,
+          "auth_ok": 31,
+          "auth_fail": 341,
+          "cleanup_count": 372,
+          "fast_select_count": 370,
+          "halt_count": 29,
+          "input_keys": 22,
+          "recovery_count": 0,
+          "scan_count": 2,
+          "select_failures": 0,
+          "trailer_read_count": 16,
+          "unique_keys": 22
+        }
+      },
+      "linux_ble": {
+        "chunk_size": 32,
+        "dictionary_keys": 22,
+        "runs_seconds": [
+          2.5547258850019716,
+          2.4741281520000484,
+          2.5476227159997507,
+          2.558031647997268,
+          2.4750827950010716
+        ],
+        "median_wall_seconds": 2.5476227159997507,
+        "median_toolbox_seconds": 2.3134765625,
+        "median_phase_seconds": {
+          "auth": 1.1136474609375,
+          "cleanup": 0.01409912109375,
+          "fast_select": 1.14373779296875,
+          "recovery": 0.0,
+          "scan": 0.00469970703125,
+          "trailer_read": 0.03448486328125
+        },
+        "complete_runs": 5,
+        "keys_found_per_run": 32,
+        "counts_per_run": {
+          "auth_count": 372,
+          "auth_ok": 31,
+          "auth_fail": 341,
+          "cleanup_count": 372,
+          "fast_select_count": 371,
+          "halt_count": 30,
+          "input_keys": 22,
+          "recovery_count": 0,
+          "scan_count": 1,
+          "select_failures": 0,
+          "trailer_read_count": 16,
+          "unique_keys": 22
+        }
+      },
+      "after_success_usb": {
+        "count": 64,
+        "count_ge_25ms": 0,
+        "min_ticks": 50,
+        "median_ticks": 50.0,
+        "max_ticks": 51
+      },
+      "after_success_linux_ble": {
+        "count": 64,
+        "count_ge_25ms": 0,
+        "min_ticks": 50,
+        "median_ticks": 50.0,
+        "max_ticks": 51
+      },
+      "raw_sanity_cases": 8,
+      "full_dump_bytes": 1024,
+      "full_dump_matches_fresh_baseline": true,
+      "decisions": [
+        "Для TX-only ждать TxIRq/ErrIRQ с RTC deadline 25 мс: TxWait не означает окончание encrypted HALT.",
+        "Сохранить RAW no-response при RX timeout 0/1 мс и partial-bit передаче; не читать RX FIFO и не разыменовывать NULL."
+      ]
+    }
+  ],
+  "shared_decisions": [
+    "SPI уже 8 МГц; SPI и NFC-частоты не увеличивались.",
+    "Штатный GUI и command 2012 сохранены; плагин и новый транспортный pipeline не используются.",
+    "32 найденных ключа могут требовать меньше 32 успешных auth: читаемый Key B извлекается из trailer.",
+    "Wall в программных профилях — сумма RPC 2012; GET stats и контрольный scan не входят.",
+    "Linux BLE chunk32 нельзя строго сравнивать со stock chunk20; порядок словаря и транспорт влияют на результат.",
+    "Изменившийся после использования карты дамп проверили повторным A/B чтением V3/V5; сравнивать нужно со свежим baseline.",
+    "3 мс — настройка, проверенная на одной карте; для upstream PR её следует отделить от общих исправлений."
+  ],
+  "pending": {
+    "known_keys_dump": {
+      "status": "not_optimized",
+      "read_command": 2008,
+      "rpc_count": 64,
+      "usb_seconds": 2.5972379140002886,
+      "linux_ble_seconds": 9.597264498002914
+    },
+    "next_phase": "Batch-read и поиск остальных пауз после публикации; upstream PR отдельно.",
+    "fractional_auth_timeout": {
+      "status": "deferred",
+      "candidate_ms": 2.5,
+      "modeled_saving_seconds_approx": 0.17,
+      "reason": "Не смешивать ещё одну настройку timeout с упаковкой V6 и общими reader-оптимизациями."
+    }
+  }
+}
