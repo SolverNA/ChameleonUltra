@@ -80,7 +80,8 @@
       "decisions": [
         "Заменить BSP deadline на реальный elapsed RTC с учётом wrap.",
         "Завершать auth сразу по completion/explicit error, сохранив прежние ошибки и Crypto1 cleanup."
-      ]
+      ],
+      "pc_python_hash_seed": "0"
     },
     {
       "stage": "v4",
@@ -104,7 +105,8 @@
       "decisions": [
         "GET 2290 читает RAM snapshot последнего batch; ответ command 2012 и RF-алгоритм не менять.",
         "Отдельно измерить успешный и неверный auth на всех 16 секторах по USB и BLE перед сокращением timeout."
-      ]
+      ],
+      "pc_python_hash_seed": "0"
     },
     {
       "stage": "v5",
@@ -131,7 +133,8 @@
       "decisions": [
         "После истечения deadline повторно прочитать IRQ: SoftDevice preemption могла сделать предыдущую выборку устаревшей.",
         "Batch auth 3 мс обоснован калибровкой одной карты (успешный вызов максимум 35 ticks = 2.136 мс); остальные timeout восстановить."
-      ]
+      ],
+      "pc_python_hash_seed": "0"
     },
     {
       "stage": "v6",
@@ -233,7 +236,8 @@
       "decisions": [
         "Для TX-only ждать TxIRq/ErrIRQ с RTC deadline 25 мс: TxWait не означает окончание encrypted HALT.",
         "Сохранить RAW no-response при RX timeout 0/1 мс и partial-bit передаче; не читать RX FIFO и не разыменовывать NULL."
-      ]
+      ],
+      "pc_python_hash_seed": "0"
     }
   ],
   "shared_decisions": [
@@ -243,7 +247,8 @@
     "Wall в программных профилях — сумма RPC 2012; GET stats и контрольный scan не входят.",
     "Linux BLE chunk32 нельзя строго сравнивать со stock chunk20; порядок словаря и транспорт влияют на результат.",
     "Изменившийся после использования карты дамп проверили повторным A/B чтением V3/V5; сравнивать нужно со свежим baseline.",
-    "3 мс — настройка, проверенная на одной карте; для upstream PR её следует отделить от общих исправлений."
+    "3 мс — настройка, проверенная на одной карте; для upstream PR её следует отделить от общих исправлений.",
+    "Контрольные PC USB/BLE измерения V3–V6 выполнялись с PYTHONHASHSEED=0 и list(set(keys)); iPhone GUI использует другой runtime, Python seed к нему не относится."
   ],
   "pending": {
     "known_keys_dump": {
@@ -251,7 +256,8 @@
       "read_command": 2008,
       "rpc_count": 64,
       "usb_seconds": 2.5972379140002886,
-      "linux_ble_seconds": 9.597264498002914
+      "linux_ble_seconds": 9.597264498002914,
+      "later_user_reported_seconds": 17
     },
     "next_phase": "Batch-read и поиск остальных пауз после публикации; upstream PR отдельно.",
     "fractional_auth_timeout": {
@@ -260,5 +266,26 @@
       "modeled_saving_seconds_approx": 0.17,
       "reason": "Не смешивать ещё одну настройку timeout с упаковкой V6 и общими reader-оптимизациями."
     }
+  },
+  "later_user_report": {
+    "interpretation": "pending",
+    "measurements": [
+      {
+        "raw_label": "cardread",
+        "seconds": 2.44,
+        "interpretation": "pending"
+      },
+      {
+        "raw_label": "correctkeyssearch",
+        "seconds": 3,
+        "interpretation": "pending"
+      },
+      {
+        "raw_label": "carddataread",
+        "seconds": 17,
+        "interpretation": "user_reported_known_keys_data_read"
+      }
+    ],
+    "note": "Поздние ручные замеры пользователя; смысл первых двух уточняется. Не заменяют подтверждённый исторический iPhone V6 dictionary result 2.7 с."
   }
 }

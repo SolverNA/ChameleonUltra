@@ -14,6 +14,7 @@
 медиана **2.392614537 с**; Linux BLE, чанки по 32, пять запусков — **2.547622716 с**.
 BLE с чанками 32 нельзя строго сравнивать со stock с чанками 20.
 Результаты зависят от карты, порядка ключей, транспорта и размера чанка.
+Контрольные PC-замеры V3–V6 выполнялись с `PYTHONHASHSEED=0`; к iPhone это не относится.
 
 Проверено: 32/32 ключа в 10 запусках (5 USB + 5 BLE), 128 HALT/select-проб
 без задержек ≥25 мс, восемь безопасных RAW-проверок, полный дамп 1024 байта
@@ -67,12 +68,12 @@ USB или заранее настроенный BLE serial bridge переда�
 
 ```sh
 python3 tools/reader/benchmark.py --selfcheck
-python3 tools/reader/benchmark.py <serial-port> <dictionary.txt> --expected-uid <UID> --chunk-size 20 --runs 3
+PYTHONHASHSEED=0 python3 tools/reader/benchmark.py <serial-port> <dictionary.txt> --expected-uid <UID> --chunk-size 20 --runs 3
 ```
 
 GET 2290 — экспериментальная диагностика schema 1: 24 big-endian uint32, 96 байт,
 RTC 16384 Гц. Benchmark проверяет capabilities, схему, batch ID, UID и результат 32/32.
-В stdout идут только счётчики/времена/версия; UID, ключи и сообщения ошибок CLI скрыты.
+В stdout идут только счётчики/времена/версия и hash seed; UID, ключи и сообщения ошибок CLI скрыты.
 В `finally` восстанавливаются исходные reader mode/active slot и закрывается порт.
 Wall — сумма RPC 2012; GET stats и контрольные scan в неё не входят. Toolbox ticks
 не включают транспорт и внешние RF hooks. `--selfcheck` не открывает устройство.
@@ -85,7 +86,9 @@ Wall — сумма RPC 2012; GET stats и контрольные scan в неё
 - `firmware/tests/test_mf1_batch.py`, `test_rc522_wait.py`: focused host-проверки.
 
 Чтение с уже известными ключами **ещё не ускорено**: 64 RPC 2008 занимают примерно
-2.60 с по USB и 9.60 с по Linux BLE. Следующий этап — batch-read и остальные паузы.
+2.60 с по USB и 9.60 с по Linux BLE. Пользователь позднее сообщил **17 с** чтения
+данных с известными ключами; это отдельный ручной baseline следующего этапа.
+Следующий этап — batch-read и остальные паузы.
 Дробный auth timeout 2.5 мс (модель экономии ~0.17 с) отложен ради публикации и
 общих reader-оптимизаций. Upstream PR — отдельно; настройку 3 мс нужно рассматривать
 отдельно от общих исправлений и проверять на других картах.

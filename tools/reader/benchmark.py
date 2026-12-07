@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import struct
 import sys
@@ -284,7 +285,8 @@ def main():
     parser.add_argument('--selfcheck', action='store_true',
                         help='validate parsing and runtime restoration without a device')
     args = parser.parse_args()
-    output = {'schema_version': 1, 'tick_hz': TICK_HZ}
+    output = {'schema_version': 1, 'tick_hz': TICK_HZ,
+              'hash_seed': os.environ.get('PYTHONHASHSEED', 'random')}
     target_stdout = sys.stdout
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         try:
