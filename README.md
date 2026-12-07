@@ -4,6 +4,8 @@
 Цель — ускорить поиск известных ключей MIFARE Classic из словаря в штатном GUI.
 База: `5c99d4a39b424cc67ae82bbcfc8ba5ec8f69bf9c` (`v2.2.0-64-g5c99d4a`).
 Проверенные исходники V6: `d36f074eee5ab4eecb4110d5a434620d0ba43997`.
+Готовый проверенный [APP-only ZIP](https://github.com/SolverNA/ChameleonUltra/releases/download/reader-v6/ultra-fast-batch-v6.zip).
+Исходники всех этапов: [теги исследования](https://github.com/SolverNA/ChameleonUltra/tags).
 Лицензия и остальной код upstream сохранены; [общая документация](https://github.com/RfidResearchGroup/ChameleonUltra/wiki).
 
 ## Результат и границы
@@ -55,6 +57,7 @@ docker pull ghcr.io/rfidresearchgroup/chameleonultra-fw-builder@sha256:64fc29908
 Скрипт делает clean/build только `firmware/application` в закреплённом образе,
 без сети, от UID/GID пользователя; root используется только для упаковки и chown ZIP.
 Результат: `firmware/objects/ultra-dfu-app.zip` (Ultra HW 0, app version 1, SD requirement 0x0100).
+Повторная сборка приложения побайтово совпала с приложением из проверенного пакета V6.
 Не собираются bootloader/SoftDevice/settings/full image; прошивка устройства не запускается.
 Используется публичный upstream `resource/dfu_key/chameleon.pem`.
 Версия берётся от последнего коммита build inputs, а не README: для V6 это
