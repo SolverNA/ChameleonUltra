@@ -1088,8 +1088,8 @@ static uint16_t auth_key_use_522_hw_fast(uint8_t block, uint8_t type, uint8_t *k
     }
     // Keep hardware Crypto1 active so the caller can read the sector trailer.
     uint16_t old_timeout = pcd_14a_reader_timeout_get();
-    // shortcut: 6 ms covers both auth exchanges; raise it for cards failing timing calibration.
-    pcd_14a_reader_timeout_set(6);
+    // shortcut: 3 ms is a single-card timing candidate; increase it for slower Classic implementations.
+    pcd_14a_reader_timeout_set(3);
     started_at = app_timer_cnt_get();
     m_batch_stats.auth_count++;
     status = pcd_14a_reader_mf1_auth(p_tag_info, type, block, key);

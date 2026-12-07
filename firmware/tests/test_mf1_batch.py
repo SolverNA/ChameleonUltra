@@ -84,7 +84,7 @@ uint8_t pcd_14a_reader_fast_select(picc_14a_tag_t *card) {
 }
 uint16_t pcd_14a_reader_mf1_auth(picc_14a_tag_t *card, uint8_t type,
                                uint8_t block, uint8_t *key) {
-    assert(!crypto_on && card->uid == 42 && timeout_ms == 6);
+    assert(!crypto_on && card->uid == 42 && timeout_ms == 3);
     auths++;
     advance_ticks(T_AUTH);
     last_block = block;

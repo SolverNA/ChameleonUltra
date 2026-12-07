@@ -11,6 +11,7 @@ HF = FIRMWARE / "application/src/rfid/reader/hf"
 
 MOCKS = r"""
 #include <assert.h>
+#include <stdbool.h>
 #include "rc522.h"
 #include "app_status.h"
 #define NRF_LOG_INFO(...) ((void)0)
@@ -21,8 +22,17 @@ static uint16_t g_com_timeout_ms = 6;
 static uint32_t rtc_start, elapsed, event_at;
 static uint8_t event_irq, error, fifo_len, last_bits;
 static unsigned fifo_reads, crypto_resets;
+static uint32_t preempt_at;
+static unsigned preemptions;
 
-uint32_t app_timer_cnt_get(void) { return (rtc_start + elapsed) & RTC_MASK; }
+uint32_t app_timer_cnt_get(void) {
+    if (preempt_at && elapsed == preempt_at) {
+        elapsed += 20;
+        preempt_at = 0;
+        preemptions++;
+    }
+    return (rtc_start + elapsed) & RTC_MASK;
+}
 uint32_t app_timer_cnt_diff_compute(uint32_t to, uint32_t from) {
     return (to - from) & RTC_MASK;
 }
@@ -57,6 +67,7 @@ CASES = r"""
 static void reset_case(uint32_t start) {
     rtc_start = start;
     elapsed = fifo_reads = crypto_resets = 0;
+    preempt_at = preemptions = 0;
     event_at = 10000; event_irq = error = last_bits = 0; fifo_len = 2;
 }
 static uint8_t run(unsigned variant, uint8_t cmd, uint16_t capacity,
@@ -71,17 +82,44 @@ int main(void) {
     uint16_t bits;
     uint32_t starts[] = {0, 163, RTC_MASK - 30};
     for (unsigned variant = 0; variant < 2; variant++) {
+      for (unsigned timeout = 3; timeout <= 6; timeout += 3) {
+        g_com_timeout_ms = timeout;
+        uint32_t deadline = APP_TIMER_TICKS(timeout);
         for (unsigned phase = 0; phase < sizeof(starts)/sizeof(starts[0]); phase++) {
             reset_case(starts[phase]); bits = 999;
             assert(run(variant, PCD_AUTHENT, 128, &bits, 0) == STATUS_HF_TAG_NO);
-            assert(elapsed >= APP_TIMER_TICKS(6) && elapsed < APP_TIMER_TICKS(6) + 10);
+            assert(elapsed >= deadline && elapsed < deadline + 20);
             assert(bits == 0 && fifo_reads == 0 && crypto_resets == 1);
 
             /* A completed response wins when the final clock sample crosses the deadline. */
-            reset_case(starts[phase]); event_at = 100; event_irq = 0x10;
+            reset_case(starts[phase]); event_at = ((deadline + 9) / 10) * 10; event_irq = 0x10;
             assert(run(variant, PCD_AUTHENT, 128, &bits, 0) == STATUS_HF_TAG_OK);
-            assert(elapsed == 100 && bits == 0 && crypto_resets == 0);
+            assert(elapsed == event_at && bits == 0 && crypto_resets == 0);
+
+            /* IRQ sampled before completion; preemption delays the RTC read past deadline. */
+            uint32_t stale_irq_at = ((deadline - 1) / 10) * 10;
+            uint8_t commands[] = {PCD_AUTHENT, PCD_TRANSCEIVE, PCD_AUTHENT, PCD_AUTHENT};
+            uint8_t irqs[] = {0x10, 0x30, 2, 0};
+            uint8_t results[] = {STATUS_HF_TAG_OK, STATUS_HF_TAG_OK,
+                                 STATUS_HF_ERR_CRC, STATUS_HF_TAG_NO};
+            for (unsigned i = 0; i < sizeof(commands); i++) {
+                reset_case(starts[phase]); bits = 999;
+                preempt_at = stale_irq_at; event_at = deadline - 3;
+                event_irq = irqs[i]; error = 4;
+                assert(run(variant, commands[i], 128, &bits, 0) == results[i]);
+                assert(preemptions == 1 && elapsed == stale_irq_at + 30);
+                assert(fifo_reads == (i == 1) && bits == (i == 1 ? 16 : 0));
+                assert(crypto_resets == (i >= 2));
+            }
+            if (variant) {
+                reset_case(starts[phase]); preempt_at = stale_irq_at;
+                event_at = deadline - 3; event_irq = 2; error = 1;
+                assert(run(variant, PCD_AUTHENT, 128, &bits,
+                           PCD_TRANSMIT_FLAG_NO_RESET_MF_CRYPTO1_ON) == STATUS_MF_ERR_AUTH);
+                assert(preemptions == 1 && crypto_resets == 0);
+            }
         }
+      }
 
         /* ErrIRq alone must end authentication immediately, with its original error. */
         uint8_t errors[] = {1, 2, 4, 8, 0x10};
@@ -134,7 +172,7 @@ def main():
              str(test), "-o", str(binary)], check=True,
         )
         subprocess.run([str(binary)], check=True)
-    print("RC522 waits: RTC phases/wrap, deadline completion, early errors and RX checks passed")
+    print("RC522 waits: 3/6 ms, IRQ/RTC preemption, wrap, errors, RX and cleanup flags passed")
 
 
 if __name__ == "__main__":

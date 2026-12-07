@@ -29,7 +29,7 @@ its existing protocol and uses cached-UID selection between key attempts instead
 of resetting the reader after every failed authentication. Hardware Crypto1 is
 retained for sector-trailer reads. If selection fails, the reader is reset and
 the original UID is selected again. Only the batch hardware-authentication command
-uses a shorter, experimental 6 ms timeout. The previous timeout is restored before
+uses a shorter, experimental 3 ms timeout. The previous timeout is restored before
 selection or block reading. Timing must be checked on the actual card; this is not
 yet a compatibility claim for every Classic implementation.
 
@@ -37,6 +37,19 @@ RF waits use elapsed RTC ticks rather than the BSP counter, which advances every
 10 ms. Completed responses and explicit authentication errors end the wait
 immediately. The earlier 6 ms build using the BSP counter was rejected after a
 hardware run missed one key and the device was returned to the validated build.
+
+With the validated 6 ms RTC build, single-authentication calibration on one test
+card covered all 16 sectors three times over each of USB and BLE: all 48 successful
+calls per transport took 34–35 ticks (2.075–2.136 ms), and all 48 deliberately wrong
+calls took 99–100 ticks. The new 3 ms candidate gives a 49-tick deadline at 16384 Hz,
+14 ticks above the observed maximum complete successful call. Those call timings
+and the inner wait use different boundaries; this is not a general card timing
+guarantee, and the 3 ms build still requires hardware validation.
+
+Both RF wait variants re-read IRQ once when the clock expires without a sampled
+completion. This avoids falsely declaring timeout when an interrupt runs between
+the initial IRQ read and the RTC read. It does not restart the wait or alter error
+handling and Crypto1 cleanup flags.
 
 Run the focused host checks with `python3 firmware/tests/test_mf1_batch.py` and
 `python3 firmware/tests/test_rc522_wait.py`.

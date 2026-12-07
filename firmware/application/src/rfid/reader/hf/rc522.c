@@ -307,6 +307,8 @@ uint8_t pcd_14a_reader_bytes_transfer(uint8_t Command, uint8_t *pIn, uint8_t InL
         n = read_register_single(ComIrqReg);                // Read the communication interrupt register to determine whether the current IO task is completed!
         not_timeout = app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at) < timeout_ticks;
     } while (not_timeout && (!(n & waitFor)));  // Exit conditions: timeout interruption, interrupt with empty command commands
+    // Interrupts may make the IRQ sample stale before the RTC deadline check.
+    if (!not_timeout && !(n & waitFor)) n = read_register_single(ComIrqReg);
     // NRF_LOG_INFO("N = %02x\n", n);
 
     if (Command == PCD_TRANSCEIVE) {
@@ -545,6 +547,8 @@ uint8_t pcd_14a_reader_bytes_transfer_flags(uint8_t Command, uint8_t *pIn, uint8
         n = read_register_single(ComIrqReg);                // Read the communication interrupt register to determine whether the current IO task is completed!
         not_timeout = app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at) < timeout_ticks;
     } while (not_timeout && (!(n & waitFor)));  // Exit conditions: timeout interruption, interrupt with empty command commands
+    // Interrupts may make the IRQ sample stale before the RTC deadline check.
+    if (!not_timeout && !(n & waitFor)) n = read_register_single(ComIrqReg);
     // NRF_LOG_INFO("N = %02x\n", n);
 
     if (Command == PCD_TRANSCEIVE) {
