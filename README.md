@@ -44,12 +44,23 @@ calls per transport took 34–35 ticks (2.075–2.136 ms), and all 48 deliberate
 calls took 99–100 ticks. The new 3 ms candidate gives a 49-tick deadline at 16384 Hz,
 14 ticks above the observed maximum complete successful call. Those call timings
 and the inner wait use different boundaries; this is not a general card timing
-guarantee, and the 3 ms build still requires hardware validation.
+guarantee. Subsequent 3 ms USB/BLE batch checks recovered all 32 keys on this card,
+and full 1024-byte dumps matched the earlier validated 6 ms build.
 
 Both RF wait variants re-read IRQ once when the clock expires without a sampled
 completion. This avoids falsely declaring timeout when an interrupt runs between
 the initial IRQ read and the RTC read. It does not restart the wait or alter error
 handling and Crypto1 cleanup flags.
+
+On that 3 ms build, 64 USB selection probes after successful authentication had
+a median of 462 ticks (28.198 ms), with 56 taking at least 25 ms. In contrast,
+64 BLE probes after failed authentication took 50–51 ticks (3.052–3.113 ms), with
+none reaching 25 ms. The TX-only path could return during TxWait before encrypted
+HALT was transmitted. Both transfer variants now wait for TxIRq or an explicit
+error through the existing cleanup path, bounded by the default 25 ms independently
+of a raw command's RX timeout. Byte-aligned and partial-bit no-response calls avoid
+RX FIFO reads and accept a NULL output length. This fix has host coverage only;
+its effect on device timing and card compatibility still requires measurement.
 
 Run the focused host checks with `python3 firmware/tests/test_mf1_batch.py` and
 `python3 firmware/tests/test_rc522_wait.py`.

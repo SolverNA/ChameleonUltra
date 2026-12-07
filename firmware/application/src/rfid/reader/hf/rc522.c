@@ -269,6 +269,7 @@ uint8_t pcd_14a_reader_bytes_transfer(uint8_t Command, uint8_t *pIn, uint8_t InL
     uint8_t n           = 0;
     uint8_t pcd_err_val = 0;
     uint8_t not_timeout = 0;
+    bool tx_only = Command == PCD_TRANSCEIVE && pOut == NULL;
 
     switch (Command) {
         case PCD_AUTHENT:                       //  MiFare certification
@@ -276,7 +277,8 @@ uint8_t pcd_14a_reader_bytes_transfer(uint8_t Command, uint8_t *pIn, uint8_t InL
             break;
 
         case PCD_TRANSCEIVE:
-            waitFor = 0x30;                     //  Inquiry the receiving interrupt logo position and Leisure interrupt logo
+            // TxWait is not completion; TX-only waits for TxIRq or an explicit error.
+            waitFor = tx_only ? 0x42 : 0x30;
             break;
     }
 
@@ -291,16 +293,12 @@ uint8_t pcd_14a_reader_bytes_transfer(uint8_t Command, uint8_t *pIn, uint8_t InL
         set_register_mask(BitFramingReg, 0x80);     // StartSend places to start the data to send this bit and send and receive commands when it is valid
     }
 
-    if (pOut == NULL) {
-        // If the developer does not need to receive data, then return directly after the sending!
-        while ((read_register_single(Status2Reg) & 0x07) == 0x03);
-        return STATUS_HF_TAG_OK;
-    }
-    // Reset the length of the received data
-    *pOutLenBit         = 0;
+    // Reset the length of the received data, if the caller requests it.
+    if (pOutLenBit != NULL) *pOutLenBit = 0;
 
     // The BSP counter advances in 10 ms steps and can expire a short wait prematurely.
-    uint32_t timeout_ticks = APP_TIMER_TICKS(g_com_timeout_ms);
+    // A raw no-response call may have a zero RX budget; allow the full frame to transmit.
+    uint32_t timeout_ticks = APP_TIMER_TICKS(tx_only ? DEF_COM_TIMEOUT : g_com_timeout_ms);
     uint32_t started_at = app_timer_cnt_get();
 
     do {
@@ -348,7 +346,7 @@ uint8_t pcd_14a_reader_bytes_transfer(uint8_t Command, uint8_t *pIn, uint8_t InL
         } else {
             // Occasionally occur
             // NRF_LOG_INFO("COM OK\n");
-            if (Command == PCD_TRANSCEIVE) {
+            if (Command == PCD_TRANSCEIVE && pOut != NULL) {
                 n = read_register_single(FIFOLevelReg);                             // Read the number of bytes saved in FIFO
                 if (n == 0) { n = 1; }
 
@@ -446,7 +444,7 @@ uint8_t pcd_14a_reader_bits_transfer(uint8_t *pTx, uint16_t  szTxBits, uint8_t *
                  PCD_TRANSCEIVE,
                  buffer,
                  dataLen,                // Data byte count
-                 buffer,                 // Receiving buffer
+                 pRx != NULL ? buffer : NULL, // Receiving buffer, or TX-only
                  pRxLenBit,              // The length of the received data, note that it is the length of the special stream
                  U8ARR_BIT_LEN(buffer)   // The upper limit of the data that can be collected
              );
@@ -455,7 +453,7 @@ uint8_t pcd_14a_reader_bits_transfer(uint8_t *pTx, uint16_t  szTxBits, uint8_t *
     clear_register_mask(MfRxReg, 0x10);  // Enable Qiqi school inspection
 
     // Simply judge the length of data transmission
-    if (status != STATUS_HF_TAG_OK) {
+    if (status != STATUS_HF_TAG_OK || pRx == NULL) {
         // NRF_LOG_INFO("pcd_14a_reader_bytes_transfer error status: %d\n", status);
         return status;
     }
@@ -510,6 +508,7 @@ uint8_t pcd_14a_reader_bytes_transfer_flags(uint8_t Command, uint8_t *pIn, uint8
     uint8_t n           = 0;
     uint8_t pcd_err_val = 0;
     uint8_t not_timeout = 0;
+    bool tx_only = Command == PCD_TRANSCEIVE && pOut == NULL;
 
     switch (Command) {
         case PCD_AUTHENT:                       //  MiFare certification
@@ -517,7 +516,8 @@ uint8_t pcd_14a_reader_bytes_transfer_flags(uint8_t Command, uint8_t *pIn, uint8
             break;
 
         case PCD_TRANSCEIVE:
-            waitFor = 0x30;                     //  Inquiry the receiving interrupt logo position and Leisure interrupt logo
+            // TxWait is not completion; TX-only waits for TxIRq or an explicit error.
+            waitFor = tx_only ? 0x42 : 0x30;
             break;
     }
 
@@ -532,15 +532,11 @@ uint8_t pcd_14a_reader_bytes_transfer_flags(uint8_t Command, uint8_t *pIn, uint8
         set_register_mask(BitFramingReg, 0x80);     // StartSend places to start the data to send this bit and send and receive commands when it is valid
     }
 
-    if (pOut == NULL) {
-        // If the developer does not need to receive data, then return directly after the sending!
-        while ((read_register_single(Status2Reg) & 0x07) == 0x03);
-        return STATUS_HF_TAG_OK;
-    }
-    // Reset the length of the received data
-    *pOutLenBit         = 0;
+    // Reset the length of the received data, if the caller requests it.
+    if (pOutLenBit != NULL) *pOutLenBit = 0;
 
-    uint32_t timeout_ticks = APP_TIMER_TICKS(g_com_timeout_ms);
+    // A raw no-response call may have a zero RX budget; allow the full frame to transmit.
+    uint32_t timeout_ticks = APP_TIMER_TICKS(tx_only ? DEF_COM_TIMEOUT : g_com_timeout_ms);
     uint32_t started_at = app_timer_cnt_get();
 
     do {
@@ -588,7 +584,7 @@ uint8_t pcd_14a_reader_bytes_transfer_flags(uint8_t Command, uint8_t *pIn, uint8
         } else {
             // Occasionally occur
             // NRF_LOG_INFO("COM OK\n");
-            if (Command == PCD_TRANSCEIVE) {
+            if (Command == PCD_TRANSCEIVE && pOut != NULL) {
                 n = read_register_single(FIFOLevelReg);                             // Read the number of bytes saved in FIFO
                 if (n == 0) { n = 1; }
 
