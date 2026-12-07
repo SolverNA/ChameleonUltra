@@ -76,6 +76,34 @@ typedef struct {
     mf1_key_t keys[40][2]; // 6 bytes * 2 keys * 40 sectors = 480 bytes
 } PACKED mf1_toolbox_check_keys_of_sectors_out_t;
 
+// GET_BATCH_STATS wire order: 24 big-endian uint32 words, schema version 1.
+typedef struct {
+    uint32_t schema_version;
+    uint32_t valid;
+    uint32_t batch_id;
+    uint32_t tick_hz;
+    uint32_t batch_status;
+    uint32_t input_keys;
+    uint32_t unique_keys;
+    uint32_t total_ticks;
+    uint32_t scan_count;
+    uint32_t scan_ticks;
+    uint32_t fast_select_count;
+    uint32_t fast_select_ticks;
+    uint32_t auth_count;
+    uint32_t auth_ticks;
+    uint32_t cleanup_count;
+    uint32_t cleanup_ticks;
+    uint32_t trailer_read_count;
+    uint32_t trailer_read_ticks;
+    uint32_t recovery_count;
+    uint32_t recovery_ticks;
+    uint32_t auth_ok;
+    uint32_t auth_fail;
+    uint32_t halt_count;
+    uint32_t select_failures;
+} mf1_batch_stats_t;
+
 typedef struct {
     uint8_t block;
     uint8_t key_type;
@@ -140,6 +168,8 @@ uint16_t mf1_toolbox_check_keys_of_sectors(
 mf1_toolbox_check_keys_of_sectors_in_t *in,
 mf1_toolbox_check_keys_of_sectors_out_t *out
 );
+
+const mf1_batch_stats_t *mf1_toolbox_get_batch_stats(void);
 
 uint16_t mf1_toolbox_check_keys_on_block(
 mf1_toolbox_check_keys_on_block_in_t *in,

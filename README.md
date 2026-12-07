@@ -45,6 +45,32 @@ partial results after card loss, RTC wrap, deadlines, and explicit error respons
 Actual performance and card compatibility still require hardware measurements;
 the patch does not change the block-reading protocol.
 
+### Last-batch timing snapshot
+
+Experimental GET command `2290` (`MF1_GET_BATCH_STATS`) accepts an empty request
+and returns status `SUCCESS` with 96 bytes: 24 big-endian `uint32` fields in this order:
+
+```text
+schema_version, valid, batch_id, tick_hz, batch_status, input_keys, unique_keys, total_ticks,
+scan_count, scan_ticks, fast_select_count, fast_select_ticks, auth_count, auth_ticks,
+cleanup_count, cleanup_ticks, trailer_read_count, trailer_read_ticks, recovery_count, recovery_ticks,
+auth_ok, auth_fail, halt_count, select_failures
+```
+
+Schema is 1. Before the first batch, `valid` is 0. Each completed batch toolbox
+invocation by command 2012, including an early failure, replaces the snapshot and increments `batch_id` modulo
+2^32. GET does not clear it or touch RF, slots or settings. Snapshots contain no
+keys, UID or nonces. The existing command 2012 response remains unchanged.
+
+Ticks use the configured app RTC frequency (`tick_hz`, currently 16384 Hz).
+Phase intervals do not overlap: cleanup covers HALT/unauth; recovery covers only
+antenna restart, with retry selection counted under fast_select. `total_ticks`
+covers the toolbox function, including deduplication and watchdog/log processing,
+but excludes the RF before/after hooks and USB/BLE response delivery. RTC differences
+require a batch shorter than one 24-bit wrap (1024 seconds at the current frequency).
+Host checks verify accounting and wrap behavior; profiling overhead and hardware
+timings still require a device measurement.
+
 # Compatible applications
 
 * [ChameleonUltraGUI](https://github.com/GameTec-live/ChameleonUltraGUI)

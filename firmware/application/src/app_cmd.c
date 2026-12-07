@@ -441,6 +441,17 @@ static data_frame_tx_t *cmd_processor_mf1_check_keys_of_sectors(uint16_t cmd, ui
     return data_frame_make(cmd, status, sizeof(out), (uint8_t *)&out);
 }
 
+static data_frame_tx_t *cmd_processor_mf1_get_batch_stats(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
+    (void)status;
+    (void)data;
+    if (length != 0) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+    uint32_t payload[24];
+    _Static_assert(sizeof(payload) == sizeof(mf1_batch_stats_t), "Batch statistics wire size");
+    memcpy(payload, mf1_toolbox_get_batch_stats(), sizeof(payload));
+    for (size_t i = 0; i < ARRAYLEN(payload); i++) payload[i] = U32HTONL(payload[i]);
+    return data_frame_make(cmd, STATUS_SUCCESS, sizeof(payload), (uint8_t *)payload);
+}
+
 static data_frame_tx_t *cmd_processor_mf1_check_keys_on_block(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
     if (length < 9 || data[2] * 6 + 3 != length) {
         return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
@@ -3262,6 +3273,7 @@ static cmd_data_map_t m_data_cmd_map[] = {
     {    DATA_CMD_HF14A_RAW,                    before_reader_run,           cmd_processor_hf14a_raw,                     NULL                   },
     {    DATA_CMD_MF1_MANIPULATE_VALUE_BLOCK,   before_hf_reader_run,        cmd_processor_mf1_manipulate_value_block,    after_hf_reader_run    },
     {    DATA_CMD_MF1_CHECK_KEYS_OF_SECTORS,    before_hf_reader_run,        cmd_processor_mf1_check_keys_of_sectors,     after_hf_reader_run    },
+    {    DATA_CMD_MF1_GET_BATCH_STATS,          NULL,                        cmd_processor_mf1_get_batch_stats,          NULL                   },
     {    DATA_CMD_MF1_HARDNESTED_ACQUIRE,       before_hf_reader_run,        cmd_processor_mf1_hardnested_nonces_acquire, after_hf_reader_run    },
     {    DATA_CMD_MF1_CHECK_KEYS_ON_BLOCK,      before_hf_reader_run,        cmd_processor_mf1_check_keys_on_block,       after_hf_reader_run    },
 

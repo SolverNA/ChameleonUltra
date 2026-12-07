@@ -1,5 +1,6 @@
 #include "parity.h"
 #include "bsp_delay.h"
+#include "app_timer.h"
 #include "hex_utils.h"
 
 #include "mf1_toolbox.h"
@@ -1025,23 +1026,76 @@ inline void mf1_toolbox_report_healthy() {
     while (NRF_LOG_PROCESS());
 }
 
+static mf1_batch_stats_t m_batch_stats;
+static mf1_batch_stats_t m_last_batch_stats = {
+    .schema_version = 1,
+    .tick_hz = APP_TIMER_CLOCK_FREQ / (APP_TIMER_CONFIG_RTC_FREQUENCY + 1U),
+};
+
+const mf1_batch_stats_t *mf1_toolbox_get_batch_stats(void) {
+    // Commands run sequentially in main; keep the previous snapshot until batch completion.
+    return &m_last_batch_stats;
+}
+
+static uint16_t batch_stats_finish(uint16_t status, uint32_t started_at) {
+    m_batch_stats.batch_status = status;
+    // shortcut: total assumes less than one RTC wrap; extend tracking for longer batches.
+    m_batch_stats.total_ticks = app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at);
+    m_batch_stats.valid = 1;
+    m_last_batch_stats = m_batch_stats;
+    return status;
+}
+
 static uint16_t auth_key_use_522_hw_fast(uint8_t block, uint8_t type, uint8_t *key, bool *have_uid) {
+    uint32_t started_at = app_timer_cnt_get();
+    uint16_t status;
+    m_batch_stats.cleanup_count++;
     // Send encrypted HALT before leaving a successful hardware Crypto1 session.
-    if (read_register_single(Status2Reg) & 0x08) pcd_14a_reader_fast_halt_tag();
+    if (read_register_single(Status2Reg) & 0x08) {
+        m_batch_stats.halt_count++;
+        pcd_14a_reader_fast_halt_tag();
+    }
     pcd_14a_reader_mf1_unauth();
+    m_batch_stats.cleanup_ticks += app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at);
     if (!*have_uid) {
-        if (pcd_14a_reader_scan_auto(p_tag_info) != STATUS_HF_TAG_OK) return STATUS_HF_TAG_NO;
+        started_at = app_timer_cnt_get();
+        m_batch_stats.scan_count++;
+        status = pcd_14a_reader_scan_auto(p_tag_info);
+        m_batch_stats.scan_ticks += app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at);
+        if (status != STATUS_HF_TAG_OK) return STATUS_HF_TAG_NO;
         *have_uid = true;
-    } else if (pcd_14a_reader_fast_select(p_tag_info) != STATUS_HF_TAG_OK) {
-        // Keep the original UID when recovering; never merge results from another card.
-        mf1_toolbox_antenna_restart();
-        if (pcd_14a_reader_fast_select(p_tag_info) != STATUS_HF_TAG_OK) return STATUS_HF_TAG_NO;
+    } else {
+        started_at = app_timer_cnt_get();
+        m_batch_stats.fast_select_count++;
+        status = pcd_14a_reader_fast_select(p_tag_info);
+        m_batch_stats.fast_select_ticks += app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at);
+        if (status != STATUS_HF_TAG_OK) {
+            m_batch_stats.select_failures++;
+            // Keep the original UID when recovering; never merge results from another card.
+            started_at = app_timer_cnt_get();
+            m_batch_stats.recovery_count++;
+            mf1_toolbox_antenna_restart();
+            m_batch_stats.recovery_ticks += app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at);
+            started_at = app_timer_cnt_get();
+            m_batch_stats.fast_select_count++;
+            status = pcd_14a_reader_fast_select(p_tag_info);
+            m_batch_stats.fast_select_ticks += app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at);
+            if (status != STATUS_HF_TAG_OK) {
+                m_batch_stats.select_failures++;
+                return STATUS_HF_TAG_NO;
+            }
+        }
     }
     // Keep hardware Crypto1 active so the caller can read the sector trailer.
     uint16_t old_timeout = pcd_14a_reader_timeout_get();
     // shortcut: 6 ms covers both auth exchanges; raise it for cards failing timing calibration.
     pcd_14a_reader_timeout_set(6);
-    uint16_t status = pcd_14a_reader_mf1_auth(p_tag_info, type, block, key);
+    started_at = app_timer_cnt_get();
+    m_batch_stats.auth_count++;
+    status = pcd_14a_reader_mf1_auth(p_tag_info, type, block, key);
+    m_batch_stats.auth_ticks += app_timer_cnt_diff_compute(app_timer_cnt_get(), started_at);
+    if (status == STATUS_HF_TAG_OK) m_batch_stats.auth_ok++;
+    else m_batch_stats.auth_fail++;
     pcd_14a_reader_timeout_set(old_timeout);
     return status;
 }
@@ -1050,6 +1104,13 @@ uint16_t mf1_toolbox_check_keys_of_sectors(
     mf1_toolbox_check_keys_of_sectors_in_t *in,
     mf1_toolbox_check_keys_of_sectors_out_t *out
 ) {
+    uint32_t started_at = app_timer_cnt_get();
+    m_batch_stats = (mf1_batch_stats_t) {
+        .schema_version = 1,
+        .batch_id = m_last_batch_stats.batch_id + 1U,
+        .tick_hz = APP_TIMER_CLOCK_FREQ / (APP_TIMER_CONFIG_RTC_FREQUENCY + 1U),
+        .input_keys = in->keys_len,
+    };
     memset(out, 0, sizeof(mf1_toolbox_check_keys_of_sectors_out_t));
     uint8_t trailer[18] = {}; // trailer 16 bytes + padding 2 bytes
 
@@ -1066,6 +1127,7 @@ uint16_t mf1_toolbox_check_keys_of_sectors(
         }
     }
 
+    m_batch_stats.unique_keys = in->keys_len;
     uint16_t status = STATUS_HF_TAG_OK;
     bool have_uid = false;
     bool skipKeyB;
@@ -1080,14 +1142,17 @@ uint16_t mf1_toolbox_check_keys_of_sectors(
 
                 status = auth_key_use_522_hw_fast(trailerNo, PICC_AUTHENT1A, in->keys[j].key, &have_uid);
                 if (status != STATUS_HF_TAG_OK) { // auth failed
-                    if (status == STATUS_HF_TAG_NO) return STATUS_HF_TAG_NO;
+                    if (status == STATUS_HF_TAG_NO) return batch_stats_finish(STATUS_HF_TAG_NO, started_at);
                     continue;
                 }
                 // key A found
                 out->found.b[i / 4] |= 0b10 << maskShift;
                 out->keys[i][0] = in->keys[j];
                 // try to read keyB from trailer of sector
+                uint32_t read_started_at = app_timer_cnt_get();
+                m_batch_stats.trailer_read_count++;
                 status = pcd_14a_reader_mf1_read(trailerNo, trailer);
+                m_batch_stats.trailer_read_ticks += app_timer_cnt_diff_compute(app_timer_cnt_get(), read_started_at);
                 // key B not in trailer
                 if (status != STATUS_HF_TAG_OK || 0 == *(uint64_t *) &trailer[10]) break;
                 // key B found
@@ -1104,7 +1169,7 @@ uint16_t mf1_toolbox_check_keys_of_sectors(
 
             status = auth_key_use_522_hw_fast(trailerNo, PICC_AUTHENT1B, in->keys[j].key, &have_uid);
             if (status != STATUS_HF_TAG_OK) { // auth failed
-                if (status == STATUS_HF_TAG_NO) return STATUS_HF_TAG_NO;
+                if (status == STATUS_HF_TAG_NO) return batch_stats_finish(STATUS_HF_TAG_NO, started_at);
                 continue;
             }
             // key B found
@@ -1114,7 +1179,7 @@ uint16_t mf1_toolbox_check_keys_of_sectors(
         }
     }
 
-    return STATUS_HF_TAG_OK;
+    return batch_stats_finish(STATUS_HF_TAG_OK, started_at);
 }
 
 /**
