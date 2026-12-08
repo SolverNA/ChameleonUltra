@@ -385,6 +385,46 @@
         "Сначала отдельный минимальный эксперимент с предпочтительным BLE interval 15–30 мс вместо 20–75 мс; без нового API, изменения RF/read, GUI, MTU и очередей.",
         "Сокращение второй паузы reset 10 мс только для 2008 оставлено отдельным RF-экспериментом: номинальный потенциал до 0.64 с на 64 блока, аппаратно не проверено."
       ]
+    },
+    "ble_latency_experiment": {
+      "status": "built_not_flashed",
+      "candidate": "V7",
+      "source_commit": "a75c6330da4fa4f2debc1299da4030b89f181047",
+      "firmware_version": "v2.2.0-79-ga75c633",
+      "commits": [
+        "d90e56f6ad2d329a4f988094be1022e3ade2a684",
+        "a75c6330da4fa4f2debc1299da4030b89f181047"
+      ],
+      "preferred_connection_interval_ms": [
+        15,
+        30
+      ],
+      "previous_preferred_connection_interval_ms": [
+        20,
+        75
+      ],
+      "negotiation_failure": "Keep the established connection; warn instead of disconnecting.",
+      "decisions": [
+        "Изменён только ble_main.c. RF/read path, протокол команд, GUI, MTU, HVN queues, PHY и поиск ключей не менялись.",
+        "SDK сверяет фактический interval с предпочтительным диапазоном; первый запрос через 5 с, следующие через 30 с.",
+        "Сужение диапазона может вызвать отказ central. Существовавший app callback разрывал соединение при FAILED независимо от disconnect_on_fail=false; заменён предупреждением.",
+        "После FAILED одноразовый таймер SDK сам не перезапускается; внешнее обновление параметров может инициировать новый цикл.",
+        "Build и APP-only ZIP manifest проверены; аппаратного теста и подтверждённого ускорения пока нет. Стабильный release reader-v6 не изменён."
+      ],
+      "reference": "https://developer.apple.com/library/archive/qa/qa1931/index.html",
+      "build": {
+        "package": "ultra-ble-latency-v7-candidate.zip",
+        "package_sha256": "673545c2d4affedb53a5b65edc2895c2dbb1c5c8fd787fe70a8c719608fda0d8",
+        "application_bytes": 304912,
+        "application_sha256": "0c01722a4f11f95228e3afe73b145ad5523db278abe066af07a926c3bc446437",
+        "application_only": true,
+        "build_ok": true
+      },
+      "next_checks": [
+        "Fresh private read baseline before flash; no key search or card writes.",
+        "After BLE connection wait for first negotiation before comparing the same GET/read benchmark.",
+        "Verify read contents, statuses and restored mode; iPhone GUI timing is a separate user measurement."
+      ]
     }
   },
   "later_user_report": {
