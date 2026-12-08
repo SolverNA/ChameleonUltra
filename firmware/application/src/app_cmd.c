@@ -2076,7 +2076,8 @@ static data_frame_tx_t *before_reader_run(uint16_t cmd, uint16_t status, uint16_
 static data_frame_tx_t *before_hf_reader_run(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
     data_frame_tx_t *ret = before_reader_run(cmd, status, length, data);
     if (ret == NULL) {
-        pcd_14a_reader_reset();
+        if (cmd == DATA_CMD_MF1_READ_ONE_BLOCK) pcd_14a_reader_reset_for_mf1_read();
+        else pcd_14a_reader_reset();
         pcd_14a_reader_antenna_on();
         bsp_delay_ms(8);
     }

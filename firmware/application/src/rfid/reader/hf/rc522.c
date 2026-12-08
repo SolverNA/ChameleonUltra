@@ -197,7 +197,7 @@ void pcd_14a_reader_init(void) {
 * @brief  : Reset the card reader
 * @retval : Status value hf_tag_ok, success
 */
-void pcd_14a_reader_reset(void) {
+static void pcd_14a_reader_reset_internal(bool wait_after_config) {
     // Make sure it has been initialized before communicating and soft reset
     if (m_reader_is_init) {
         // Softening 522
@@ -218,8 +218,17 @@ void pcd_14a_reader_reset(void) {
         // Define common mode and receive common mode and receiveMiFare cartoon communication, CRC initial value 0x6363
         write_register_single(ModeReg, 0x3D);
 
-        bsp_delay_ms(10);
+        if (wait_after_config) bsp_delay_ms(10);
     }
+}
+
+void pcd_14a_reader_reset(void) {
+    pcd_14a_reader_reset_internal(true);
+}
+
+void pcd_14a_reader_reset_for_mf1_read(void) {
+    // Calibration candidate: the caller keeps the RF power-on wait after this reset.
+    pcd_14a_reader_reset_internal(false);
 }
 
 /**

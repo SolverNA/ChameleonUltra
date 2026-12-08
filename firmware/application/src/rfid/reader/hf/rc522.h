@@ -186,6 +186,7 @@ extern "C" {
 void pcd_14a_reader_init(void);
 void pcd_14a_reader_uninit(void);
 void pcd_14a_reader_reset(void);
+void pcd_14a_reader_reset_for_mf1_read(void);
 void pcd_14a_reader_antenna_on(void);
 void pcd_14a_reader_antenna_off(void);
 
