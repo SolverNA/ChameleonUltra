@@ -3209,6 +3209,105 @@ static data_frame_tx_t *cmd_processor_hf14a_4_debug_counters(uint16_t cmd, uint1
     return data_frame_make(cmd, STATUS_SUCCESS, 4, buf);
 }
 #endif
+
+static data_frame_tx_t *execute_command(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data);
+
+typedef struct {
+    uint16_t cmd;
+    uint16_t request_length;
+    size_t max_response;
+    uint16_t success_status;
+} batch_command_info_t;
+
+static const batch_command_info_t *batch_command_info(uint16_t cmd) {
+    static const batch_command_info_t commands[] = {
+        { DATA_CMD_GET_APP_VERSION, 0, 2, STATUS_SUCCESS },
+        { DATA_CMD_GET_DEVICE_MODE, 0, 1, STATUS_SUCCESS },
+        { DATA_CMD_GET_GIT_VERSION, 0, sizeof(GIT_VERSION) - 1, STATUS_SUCCESS },
+        { DATA_CMD_GET_ACTIVE_SLOT, 0, 1, STATUS_SUCCESS },
+        { DATA_CMD_GET_DEVICE_MODEL, 0, 1, STATUS_SUCCESS },
+#if defined(PROJECT_CHAMELEON_ULTRA)
+        { DATA_CMD_MF1_READ_ONE_BLOCK, 8, 16, STATUS_HF_TAG_OK },
+#endif
+    };
+    for (size_t i = 0; i < ARRAY_SIZE(commands); i++) {
+        if (commands[i].cmd == cmd) return &commands[i];
+    }
+    return NULL;
+}
+
+static uint16_t batch_read_u16(const uint8_t *data) {
+    return ((uint16_t)data[0] << 8) | data[1];
+}
+
+static data_frame_tx_t *cmd_processor_execute_batch(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
+    if (data == NULL || length < 2 || length > NETDATA_MAX_DATA_LENGTH ||
+            data[0] != 1 || data[1] < 1 || data[1] > 32) {
+        return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+    }
+
+    // Validate the entire request and reserve every possible reply before running a handler.
+    size_t offset = 2, reply_limit = 4;
+    for (uint8_t i = 0; i < data[1]; i++) {
+        if (length - offset < 4) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        uint16_t inner_cmd = batch_read_u16(data + offset);
+        uint16_t inner_length = batch_read_u16(data + offset + 2);
+        const batch_command_info_t *info = batch_command_info(inner_cmd);
+        offset += 4;
+        if (info == NULL || inner_length != info->request_length || inner_length > length - offset) {
+            return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        }
+        if (inner_cmd == DATA_CMD_MF1_READ_ONE_BLOCK && data[offset] != 0x60 && data[offset] != 0x61) {
+            return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        }
+        reply_limit += 6 + info->max_response;
+        if (reply_limit > NETDATA_MAX_DATA_LENGTH) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        offset += inner_length;
+    }
+    if (offset != length) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+
+    static uint8_t reply[NETDATA_MAX_DATA_LENGTH];
+    reply[0] = 1;
+    reply[1] = data[1];
+    reply[2] = reply[3] = 0;
+    size_t used = 4;
+    offset = 2;
+    for (uint8_t i = 0; i < data[1]; i++) {
+        uint16_t inner_cmd = batch_read_u16(data + offset);
+        uint16_t inner_length = batch_read_u16(data + offset + 2);
+        const batch_command_info_t *info = batch_command_info(inner_cmd);
+        offset += 4;
+        data_frame_tx_t *response = execute_command(inner_cmd, 0, inner_length,
+                                                   inner_length ? data + offset : NULL);
+        uint16_t response_status = STATUS_PAR_ERR, response_length = 0;
+        const uint8_t *response_data = NULL;
+        if (response != NULL && response->buffer != NULL &&
+                response->length >= sizeof(netdata_frame_preamble_t) + sizeof(netdata_frame_postamble_t)) {
+            const netdata_frame_preamble_t *pre = (const netdata_frame_preamble_t *)response->buffer;
+            uint16_t size = U16NTOHS(pre->len);
+            if (pre->sof == NETDATA_FRAME_SOF && U16NTOHS(pre->cmd) == inner_cmd &&
+                    size <= info->max_response &&
+                    response->length == sizeof(*pre) + size + sizeof(netdata_frame_postamble_t)) {
+                response_status = U16NTOHS(pre->status);
+                response_length = size;
+                response_data = response->buffer + sizeof(*pre);
+            }
+        }
+        if (response_data == NULL) reply[3] = 2;
+        else if (response_status != info->success_status) reply[3] = 1;
+        uint16_t fields[] = { U16HTONS(inner_cmd), U16HTONS(response_status), U16HTONS(response_length) };
+        // data_frame_make reuses one TX buffer, so copy this result before the next command.
+        memcpy(reply + used, fields, sizeof(fields));
+        used += sizeof(fields);
+        if (response_length) memcpy(reply + used, response_data, response_length);
+        used += response_length;
+        reply[2]++;
+        if (reply[3]) break;
+        offset += inner_length;
+    }
+    return data_frame_make(cmd, STATUS_SUCCESS, used, reply);
+}
+
 static cmd_data_map_t m_data_cmd_map[] = {
     {    DATA_CMD_GET_APP_VERSION,              NULL,                        cmd_processor_get_app_version,               NULL                   },
     {    DATA_CMD_CHANGE_DEVICE_MODE,           NULL,                        cmd_processor_change_device_mode,            NULL                   },
@@ -3245,6 +3344,7 @@ static cmd_data_map_t m_data_cmd_map[] = {
     {    DATA_CMD_GET_DEVICE_MODEL,             NULL,                        cmd_processor_get_device_model,              NULL                   },
     {    DATA_CMD_GET_DEVICE_SETTINGS,          NULL,                        cmd_processor_get_device_settings,           NULL                   },
     {    DATA_CMD_GET_DEVICE_CAPABILITIES,      NULL,                        cmd_processor_get_device_capabilities,       NULL                   },
+    {    DATA_CMD_EXECUTE_BATCH,                NULL,                        cmd_processor_execute_batch,                 NULL                   },
     {    DATA_CMD_GET_BLE_PAIRING_ENABLE,       NULL,                        cmd_processor_get_ble_pairing_enable,        NULL                   },
     {    DATA_CMD_SET_BLE_PAIRING_ENABLE,       NULL,                        cmd_processor_set_ble_pairing_enable,        NULL                   },
     {    DATA_CMD_GET_SLEEP_TIMEOUT,            NULL,                        cmd_processor_get_sleep_timeout,             NULL                   },
@@ -3418,7 +3518,7 @@ static void auto_response_data(data_frame_tx_t *resp) {
 
 /**@brief Function to process data frame(cmd)
  */
-void on_data_frame_received(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
+static data_frame_tx_t *execute_command(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
     data_frame_tx_t *response = NULL;
     bool is_cmd_support = false;
     for (int i = 0; i < ARRAY_SIZE(m_data_cmd_map); i++) {
@@ -3444,15 +3544,15 @@ void on_data_frame_received(uint16_t cmd, uint16_t status, uint16_t length, uint
             break;
         }
     }
-    if (is_cmd_support) {
-        // check and response
-        if (response != NULL) {
-            auto_response_data(response);
-        }
-    } else {
+    if (!is_cmd_support) {
         // response cmd unsupported.
         response = data_frame_make(cmd, STATUS_INVALID_CMD, 0, NULL);
-        auto_response_data(response);
         NRF_LOG_INFO("Data frame cmd invalid: %d,", cmd);
     }
+    return response;
+}
+
+void on_data_frame_received(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
+    data_frame_tx_t *response = execute_command(cmd, status, length, data);
+    if (response != NULL) auto_response_data(response);
 }
