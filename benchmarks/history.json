@@ -265,6 +265,33 @@
       "candidate_ms": 2.5,
       "modeled_saving_seconds_approx": 0.17,
       "reason": "Не смешивать ещё одну настройку timeout с упаковкой V6 и общими reader-оптимизациями."
+    },
+    "source_budget": {
+      "scope": "Статический бюджет existing command 2008; не измерение длительности RF и не новая оптимизация.",
+      "per_read_nominal_delay_ms": {
+        "reader_reset": 20,
+        "rf_power_on_wait": 8
+      },
+      "blocks": 64,
+      "nominal_delay_total_ms": 1792,
+      "ble": {
+        "negotiated_parameters": "unknown",
+        "preferred_connection_interval_ms": [
+          20,
+          75
+        ],
+        "preferred_slave_latency": 0,
+        "desired_att_mtu": 247,
+        "default_hvn_tx_queue_size": 1
+      },
+      "next_measurements": [
+        "64 GET_DEVICE_MODE против 64 GET_GIT_VERSION и 64 блока MF1_READ_ONE_BLOCK с известными ключами, с per-RPC timing и A/B fallback counters.",
+        "Фактические negotiated connection interval и MTU на каждом транспорте.",
+        "Фактическое число RPC, повторов и клиентских пауз iPhone GUI."
+      ],
+      "credential_source": "Только уже известные A/B своего сектора из сохранённого 1024-байтного дампа Classic 1K; без поиска ключей.",
+      "benchmark_scope_decision": "Повторный поиск ключей не нужен для отдельного измерения чтения. Неприменённая подготовка с поиском исключена; benchmark принимает только уже предоставленные секторные A/B.",
+      "implementation": "Сначала измерения; bulk-read и изменения BLE-параметров не реализованы."
     }
   },
   "later_user_report": {

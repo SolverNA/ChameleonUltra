@@ -72,7 +72,12 @@ USB или заранее настроенный BLE serial bridge переда�
 ```sh
 python3 tools/reader/benchmark.py --selfcheck
 PYTHONHASHSEED=0 python3 tools/reader/benchmark.py <serial-port> <dictionary.txt> --expected-uid <UID> --chunk-size 20 --runs 3
+python3 tools/reader/benchmark_dump.py <serial-port> <known-keys-dump.bin> --expected-uid <UID>
 ```
+
+`benchmark_dump.py` сравнивает по 64 GET mode/version и чтение 64 блоков 2008.
+Ключи берутся только из уже сохранённого 1024-байтного дампа Classic 1K; поиска ключей нет.
+Отказы A и fallback на известный B своего сектора считаются отдельно. Дамп и ключи в JSON не выводятся.
 
 GET 2290 — экспериментальная диагностика schema 1: 24 big-endian uint32, 96 байт,
 RTC 16384 Гц. Benchmark проверяет capabilities, схему, batch ID, UID и результат 32/32.
