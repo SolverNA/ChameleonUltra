@@ -358,7 +358,7 @@
       "linux_ble_seconds": 9.597264498002914,
       "later_user_reported_seconds": 17
     },
-    "next_phase": "Сначала общий BLE transport experiment 15–30 мс; затем RF-паузы обычного чтения. Bulk-read требует отдельного согласования API/клиента; upstream PR отдельно.",
+    "next_phase": "V7 phone timing if available; validate firmware-only V8 read-init candidate. Generic stream deferred for unchanged iPhone GUI; discuss universal batch/Lua alternative before implementation.",
     "fractional_auth_timeout": {
       "status": "deferred",
       "candidate_ms": 2.5,
@@ -525,7 +525,7 @@
       "result_stage": "V7"
     },
     "stream_transport": {
-      "status": "requested_design_prepared_not_implemented",
+      "status": "deferred_for_current_iphone_gui",
       "scope": "Generic USB/BLE request window for all commands, not only key checks or one batch-read command.",
       "proposed_window": 4,
       "design": [
@@ -536,7 +536,42 @@
         "Host needs request-ID matching and concurrent window fill; native GUI changes required unless Lua API exposes both send and asynchronous responses."
       ],
       "compatibility_question": "Determine whether current GUI Lua API supports full window before choosing phone integration.",
-      "implementation": "No stream code or new stream firmware artifact yet."
+      "implementation": "Нет stream/batch кода и соответствующей прошивки; контракт сохранён для будущего клиента.",
+      "client_constraint": "Пользователь не может обновить GUI на iPhone. Текущий Lua host API сериализует вызовы и ожидает один ответ; полноценное окно требует изменений communicator/API приложения.",
+      "compatible_alternative": "На обсуждение: универсальный batch-RPC через один существующий Lua device.raw. Это пакетный режим, не непрерывное sliding window; код не реализован."
+    },
+    "read_initialization_experiment": {
+      "status": "built_not_flashed",
+      "candidate": "V8",
+      "source_commit": "8f24903adcb91a26ab646550164d37203135333e",
+      "firmware_version": "v2.2.0-82-g8f24903",
+      "scope": "Только command2008 пропускает вторую10ms паузу после настройки регистров reset; legacy reset сохраняет обе паузы.",
+      "retained": "SoftReset, первая10ms послеreset, RF-on8ms, freshscan/auth, длина/CRC чтения и RF-off. Wire API/GUI/search не изменены.",
+      "nominal_fixed_delay_per_block_ms": {
+        "previous": 28,
+        "candidate": 18
+      },
+      "modeled_64_block_saving_seconds": 0.64,
+      "evidence": "NXP MFRC522 §10.3.1.10 описывает SoftReset; отдельная обязательная10ms после записи TMode/TxAuto/Mode не указана. Это не заменяет аппаратную калибровку.",
+      "source_reference": "https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf",
+      "host_check": "test_read_reset.py compiles actual reset and before-hook C functions: register ordering, first10ms/RF8ms, uninitializedreader, modeguard, legacy reset and all command IDs except2008 retain postwait; passed by author.",
+      "build": {
+        "package": "ultra-read-init-v8-candidate.zip",
+        "package_sha256": "b2008850fd7da78299fc89ec26b0c9e9d257195bd95e74f34df16ccecc2178d3",
+        "application_bytes": 305328,
+        "application_sha256": "a732fb6b1bd8ca96f51a9f4f00765ea63faa935b63bf66a881e8d5c4534515ef",
+        "application_only": true,
+        "build_ok": true,
+        "manifest_verified": true,
+        "forward_dfu_bank_end": "0xbc8b0",
+        "rollback_dfu_bank_end": "0xbc710",
+        "fds_start": "0xdd000"
+      },
+      "next_checks": [
+        "Fresh private V7 baseline immediately before flash.",
+        "Cold/repeated normal reads and existing known B fallback, compare bytes/statuses/settings and same USB/BLE GET/read profile."
+      ],
+      "limits": "На устройстве пока не проверено; 0.64с — номинальный расчёт пауз, не измеренное ускорение."
     }
   },
   "later_user_report": {
