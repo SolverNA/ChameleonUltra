@@ -238,6 +238,105 @@
         "Сохранить RAW no-response при RX timeout 0/1 мс и partial-bit передаче; не читать RX FIFO и не разыменовывать NULL."
       ],
       "pc_python_hash_seed": "0"
+    },
+    {
+      "stage": "V7",
+      "source_commit": "a75c6330da4fa4f2debc1299da4030b89f181047",
+      "status": "normal_read_and_get_tested_one_card",
+      "firmware_version": "v2.2.0-79-ga75c633",
+      "runs_per_transport": 1,
+      "results": {
+        "usb": {
+          "get_device_mode": {
+            "calls": 64,
+            "max_seconds": 0.01028083900018828,
+            "median_seconds": 0.010208964500634465,
+            "min_seconds": 0.01008060199819738,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 64,
+            "rpc_total_seconds": 0.6521814709703904,
+            "wall_seconds": 0.6531904340008623
+          },
+          "get_git_version": {
+            "calls": 64,
+            "max_seconds": 0.010275426000589505,
+            "median_seconds": 0.01016043100025854,
+            "min_seconds": 0.010081936001370195,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 1152,
+            "rpc_total_seconds": 0.6508706229724339,
+            "wall_seconds": 0.6519028580005397
+          },
+          "dump": {
+            "blocks": 64,
+            "calls": 64,
+            "failed_a": 0,
+            "fallback_b": 0,
+            "max_seconds": 0.04092398299690103,
+            "median_seconds": 0.04061495999849285,
+            "min_seconds": 0.04027775699796621,
+            "read_rpc": 64,
+            "read_rpc_failures": 0,
+            "read_rpc_hf_tag_ok": 64,
+            "request_payload_bytes": 512,
+            "response_payload_bytes": 1024,
+            "rpc_total_seconds": 2.5989146619685926,
+            "wall_seconds": 2.6002683180049644
+          }
+        },
+        "linux_ble": {
+          "get_device_mode": {
+            "calls": 64,
+            "max_seconds": 0.12246904700441519,
+            "median_seconds": 0.06091458299852093,
+            "min_seconds": 0.05044671500218101,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 64,
+            "rpc_total_seconds": 3.928698756011727,
+            "wall_seconds": 3.9299197489963262
+          },
+          "get_git_version": {
+            "calls": 64,
+            "max_seconds": 0.09149915300076827,
+            "median_seconds": 0.06084724200263736,
+            "min_seconds": 0.05046696600038558,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 1152,
+            "rpc_total_seconds": 3.866144803032512,
+            "wall_seconds": 3.867292645998532
+          },
+          "dump": {
+            "blocks": 64,
+            "calls": 64,
+            "failed_a": 0,
+            "fallback_b": 0,
+            "max_seconds": 0.10163837699656142,
+            "median_seconds": 0.09114565199706703,
+            "min_seconds": 0.08069080200220924,
+            "read_rpc": 64,
+            "read_rpc_failures": 0,
+            "read_rpc_hf_tag_ok": 64,
+            "request_payload_bytes": 512,
+            "response_payload_bytes": 1024,
+            "rpc_total_seconds": 5.756371211005899,
+            "wall_seconds": 5.757722440997895
+          }
+        }
+      },
+      "full_dump_bytes": 1024,
+      "full_dump_matches_fresh_baseline_usb_and_ble": true,
+      "metadata_records_unchanged": 21,
+      "runtime_restored": true,
+      "iphone_measurement": "not_measured",
+      "dictionary_search_measurement": "not_repeated",
+      "decisions": [
+        "Общий BLE-профиль: предпочтительный interval 15–30 мс вместо 20–75 мс; остальные RF/BLE/protocol параметры сохранены.",
+        "FAILED переговоров сохраняет установленное соединение вместо app-level disconnect. Отказ центрального устройства в смене параметров отдельно не воспроизводился.",
+        "Свежий приватный baseline снят на V6 прямо перед обновлением; USB и Linux BLE на V7 дали идентичные 1024 байта и 21 запись настроек.",
+        "USB 2.600 с, Linux BLE 5.758 с против 2.599/9.604 с V6; оба транспорта 64/64 read без A-fail/B-fallback.",
+        "GET version по Linux BLE: медиана 60.85 мс против 151.58 мс V6. Фактические negotiated connection interval/latency/MTU и iPhone timing не измерены.",
+        "APP-only обновление выполнено; V7 оставлена на устройстве. Стрим-протокол пока не реализован."
+      ]
     }
   ],
   "shared_decisions": [
@@ -387,7 +486,7 @@
       ]
     },
     "ble_latency_experiment": {
-      "status": "built_not_flashed",
+      "status": "flashed_normal_read_and_get_validated",
       "candidate": "V7",
       "source_commit": "a75c6330da4fa4f2debc1299da4030b89f181047",
       "firmware_version": "v2.2.0-79-ga75c633",
@@ -421,10 +520,23 @@
         "build_ok": true
       },
       "next_checks": [
-        "Fresh private read baseline before flash; no key search or card writes.",
-        "After BLE connection wait for first negotiation before comparing the same GET/read benchmark.",
-        "Verify read contents, statuses and restored mode; iPhone GUI timing is a separate user measurement."
-      ]
+        "Native iPhone GUI timing; actual negotiated BLE parameters; other cards and explicit central refusal compatibility."
+      ],
+      "result_stage": "V7"
+    },
+    "stream_transport": {
+      "status": "requested_design_prepared_not_implemented",
+      "scope": "Generic USB/BLE request window for all commands, not only key checks or one batch-read command.",
+      "proposed_window": 4,
+      "design": [
+        "Opt-in capabilities and negotiated stream framing; preserve legacy clients and 4096-byte command payload.",
+        "Bounded RX/TX queues, sequential FIFO executor, session/request IDs, credits tied to retained response capacity.",
+        "Preserve RX chunk tails and multiple frames; retain USB TX buffer until TX_DONE; route responses to request origin.",
+        "No automatic retries for writes; reconnect invalidates session, unknown completion reported; reset/DFU are barriers.",
+        "Host needs request-ID matching and concurrent window fill; native GUI changes required unless Lua API exposes both send and asynchronous responses."
+      ],
+      "compatibility_question": "Determine whether current GUI Lua API supports full window before choosing phone integration.",
+      "implementation": "No stream code or new stream firmware artifact yet."
     }
   },
   "later_user_report": {
