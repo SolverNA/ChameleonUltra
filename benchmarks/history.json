@@ -337,6 +337,105 @@
         "GET version по Linux BLE: медиана 60.85 мс против 151.58 мс V6. Фактические negotiated connection interval/latency/MTU и iPhone timing не измерены.",
         "APP-only обновление выполнено; V7 оставлена на устройстве. Стрим-протокол пока не реализован."
       ]
+    },
+    {
+      "stage": "V8",
+      "source_commit": "8f24903adcb91a26ab646550164d37203135333e",
+      "status": "normal_read_and_get_tested_one_card",
+      "firmware_version": "v2.2.0-82-g8f24903",
+      "runs_per_transport": 1,
+      "results": {
+        "usb": {
+          "get_device_mode": {
+            "calls": 64,
+            "max_seconds": 0.010330441000405699,
+            "median_seconds": 0.0102429044964083,
+            "min_seconds": 0.010092504999192897,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 64,
+            "rpc_total_seconds": 0.6540583950045402,
+            "wall_seconds": 0.6550570320032421
+          },
+          "get_git_version": {
+            "calls": 64,
+            "max_seconds": 0.010311540005204733,
+            "median_seconds": 0.010211410004558275,
+            "min_seconds": 0.01008686599379871,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 1152,
+            "rpc_total_seconds": 0.6532972519780742,
+            "wall_seconds": 0.654379350002273
+          },
+          "dump": {
+            "blocks": 64,
+            "calls": 64,
+            "failed_a": 0,
+            "fallback_b": 0,
+            "max_seconds": 0.030837375001283363,
+            "median_seconds": 0.030546363999746973,
+            "min_seconds": 0.030233532001147978,
+            "read_rpc": 64,
+            "read_rpc_failures": 0,
+            "read_rpc_hf_tag_ok": 64,
+            "request_payload_bytes": 512,
+            "response_payload_bytes": 1024,
+            "rpc_total_seconds": 1.9542519340029685,
+            "wall_seconds": 1.9554711590026272
+          }
+        },
+        "linux_ble": {
+          "get_device_mode": {
+            "calls": 64,
+            "max_seconds": 0.07103754499985371,
+            "median_seconds": 0.06089950850218884,
+            "min_seconds": 0.050505462000728585,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 64,
+            "rpc_total_seconds": 3.8302723550295923,
+            "wall_seconds": 3.8314295329982997
+          },
+          "get_git_version": {
+            "calls": 64,
+            "max_seconds": 0.0713743570013321,
+            "median_seconds": 0.06095051450029132,
+            "min_seconds": 0.05053265499736881,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 1152,
+            "rpc_total_seconds": 3.8429315949542797,
+            "wall_seconds": 3.8440323649992933
+          },
+          "dump": {
+            "blocks": 64,
+            "calls": 64,
+            "failed_a": 0,
+            "fallback_b": 0,
+            "max_seconds": 0.07126753500051564,
+            "median_seconds": 0.06104241900538909,
+            "min_seconds": 0.05039235600270331,
+            "read_rpc": 64,
+            "read_rpc_failures": 0,
+            "read_rpc_hf_tag_ok": 64,
+            "request_payload_bytes": 512,
+            "response_payload_bytes": 1024,
+            "rpc_total_seconds": 3.8362779860035516,
+            "wall_seconds": 3.8375594490062213
+          }
+        }
+      },
+      "full_dump_bytes": 1024,
+      "full_dump_matches_fresh_baseline_usb_and_ble": true,
+      "metadata_records_unchanged": 21,
+      "runtime_restored": true,
+      "iphone_measurement": "not_measured",
+      "dictionary_search_measurement": "not_repeated",
+      "decisions": [
+        "Только2008 пропускает вторую10ms после настройки reset; первая10ms послеSoftReset иRF8ms сохранены. Остальные команды сохраняют прежний reset.",
+        "APP-only обновление V7→V8, свежий приватный baseline снят сразу перед прошивкой. 1024B и21запись настроек совпали наUSB/BLE; режим и слот восстановлены.",
+        "USB1.955с вместо2.600с V7; LinuxBLE3.838с вместо5.758с V7. По одному запуску,64/64read,0A-fail/B-fallback.",
+        "НаLinuxBLE медиана одиночногоread теперь61мс как GET; фактический connection interval не измерен. Результат iPhone нельзя подменять LinuxBLE.",
+        "Пользователь не может обновить GUI. Выбран совместимый universal batchRPC+Lua для обычныхGET/read с предоставленными ключами; это пакетный режим, не slidingwindow.",
+        "V8 оставлена установленной до отдельной сборки и проверки batch-варианта. Другие карты/условияRF и отдельныйB-fallback аппаратно не проверялись."
+      ]
     }
   ],
   "shared_decisions": [
@@ -358,7 +457,7 @@
       "linux_ble_seconds": 9.597264498002914,
       "later_user_reported_seconds": 17
     },
-    "next_phase": "V7 phone timing if available; validate firmware-only V8 read-init candidate. Generic stream deferred for unchanged iPhone GUI; discuss universal batch/Lua alternative before implementation.",
+    "next_phase": "Build/test approved batchRPC+Lua on V8 baseline; same-firmware single/batch GET/read comparison, no key search.",
     "fractional_auth_timeout": {
       "status": "deferred",
       "candidate_ms": 2.5,
@@ -541,7 +640,7 @@
       "compatible_alternative": "На обсуждение: универсальный batch-RPC через один существующий Lua device.raw. Это пакетный режим, не непрерывное sliding window; код не реализован."
     },
     "read_initialization_experiment": {
-      "status": "built_not_flashed",
+      "status": "flashed_normal_read_and_get_validated",
       "candidate": "V8",
       "source_commit": "8f24903adcb91a26ab646550164d37203135333e",
       "firmware_version": "v2.2.0-82-g8f24903",
@@ -571,7 +670,30 @@
         "Fresh private V7 baseline immediately before flash.",
         "Cold/repeated normal reads and existing known B fallback, compare bytes/statuses/settings and same USB/BLE GET/read profile."
       ],
-      "limits": "На устройстве пока не проверено; 0.64с — номинальный расчёт пауз, не измеренное ускорение."
+      "limits": "Аппаратно проверена одна карта, по одному запуску USB/BLE; другие карты, iPhone и forcedB-fallback не измерены.",
+      "result_stage": "V8"
+    },
+    "batch_rpc": {
+      "status": "approved_implementation_in_progress",
+      "command": 1043,
+      "request": "u8 version1,count1..32; repeatedBEu16 cmd,len,payload",
+      "response": "outerSUCCESS;u8 version1,requested,executed,stop; executed*(BEu16cmd,status,len,data)",
+      "stop_reasons": {
+        "0": "complete",
+        "1": "firstinnerfailure included;remainingunexecuted",
+        "2": "invalidinnerresponse synthesizedPAR_ERRrecord"
+      },
+      "supported_mvp": [
+        1000,
+        1002,
+        1017,
+        1018,
+        1033,
+        2008
+      ],
+      "bounds": "Fullpreflight before firsthandler;request/response≤4096. Only bounded ordinary GET/read in MVP; shared normalbefore/afterhooks.",
+      "client": "Lua currentGUI,4readoperations/payload~60Bwire; saved knownA/B only, complete64block newcardrecord. RequiresalreadyreaderMode and never changesmode, so StopLua cannot leave changedmode.",
+      "timing": "Notmeasuredyet;V8 singlebaseline separate."
     }
   },
   "later_user_report": {
