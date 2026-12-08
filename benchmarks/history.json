@@ -259,7 +259,7 @@
       "linux_ble_seconds": 9.597264498002914,
       "later_user_reported_seconds": 17
     },
-    "next_phase": "Batch-read и поиск остальных пауз после публикации; upstream PR отдельно.",
+    "next_phase": "Сначала общий BLE transport experiment 15–30 мс; затем RF-паузы обычного чтения. Bulk-read требует отдельного согласования API/клиента; upstream PR отдельно.",
     "fractional_auth_timeout": {
       "status": "deferred",
       "candidate_ms": 2.5,
@@ -292,6 +292,99 @@
       "credential_source": "Только уже известные A/B своего сектора из сохранённого 1024-байтного дампа Classic 1K; без поиска ключей.",
       "benchmark_scope_decision": "Повторный поиск ключей не нужен для отдельного измерения чтения. Неприменённая подготовка с поиском исключена; benchmark принимает только уже предоставленные секторные A/B.",
       "implementation": "Сначала измерения; bulk-read и изменения BLE-параметров не реализованы."
+    },
+    "transport_profile": {
+      "date": "2026-12-08",
+      "firmware": "v2.2.0-71-gd36f074",
+      "runs_per_transport": 1,
+      "get_samples_per_command": 64,
+      "scope": "Обычные GET и чтение 64 блоков 2008 с уже предоставленными секторными ключами; без поиска ключей.",
+      "results": {
+        "usb": {
+          "get_device_mode": {
+            "calls": 64,
+            "max_seconds": 0.010366509999585105,
+            "median_seconds": 0.010156098498555366,
+            "min_seconds": 0.010083627003041329,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 64,
+            "rpc_total_seconds": 0.6511402320102206,
+            "wall_seconds": 0.6522726500006684
+          },
+          "get_git_version": {
+            "calls": 64,
+            "max_seconds": 0.010307750999345444,
+            "median_seconds": 0.010178921002079733,
+            "min_seconds": 0.010091526000906015,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 1152,
+            "rpc_total_seconds": 0.6513079809956253,
+            "wall_seconds": 0.6524515379969671
+          },
+          "dump": {
+            "blocks": 64,
+            "calls": 64,
+            "failed_a": 0,
+            "fallback_b": 0,
+            "max_seconds": 0.04098782299843151,
+            "median_seconds": 0.04058664199874329,
+            "min_seconds": 0.040324367000721395,
+            "read_rpc": 64,
+            "read_rpc_failures": 0,
+            "read_rpc_hf_tag_ok": 64,
+            "request_payload_bytes": 512,
+            "response_payload_bytes": 1024,
+            "rpc_total_seconds": 2.598085927995271,
+            "wall_seconds": 2.599361148997559
+          }
+        },
+        "linux_ble": {
+          "get_device_mode": {
+            "calls": 64,
+            "max_seconds": 0.2236785349996353,
+            "median_seconds": 0.15202880849938083,
+            "min_seconds": 0.14132642500044312,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 64,
+            "rpc_total_seconds": 9.816875845994218,
+            "wall_seconds": 9.81814396900154
+          },
+          "get_git_version": {
+            "calls": 64,
+            "max_seconds": 0.16160893800042686,
+            "median_seconds": 0.15157797200117784,
+            "min_seconds": 0.141099011998449,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 1152,
+            "rpc_total_seconds": 9.606134550980642,
+            "wall_seconds": 9.60742802200184
+          },
+          "dump": {
+            "blocks": 64,
+            "calls": 64,
+            "failed_a": 0,
+            "fallback_b": 0,
+            "max_seconds": 0.16203722999853198,
+            "median_seconds": 0.15156936749917804,
+            "min_seconds": 0.1411101410012634,
+            "read_rpc": 64,
+            "read_rpc_failures": 0,
+            "read_rpc_hf_tag_ok": 64,
+            "request_payload_bytes": 512,
+            "response_payload_bytes": 1024,
+            "rpc_total_seconds": 9.60235459398973,
+            "wall_seconds": 9.60375116099749
+          }
+        }
+      },
+      "decisions": [
+        "64/64 блоков на обоих транспортах, без отказов A и fallback B; режим восстановлен. Данные карты не сравнивались с историческим дампом: пользователь использует карту.",
+        "По Linux BLE медианы GET mode, GET version и read около 152 мс; запрос версии не использует RF. Текущий предел задаёт путь обмена, а не только работа с картой.",
+        "В используемом ble-serial запись without-response; фиксированных межкомандных sleep в send loop и PTY нет. Это иной клиент, чем iPhone GUI с writeWithResponse.",
+        "Фактические connection interval/latency/MTU не измерены: HCI monitor требует недоступных прав. Нельзя объявлять 150 мс доказательством interval 75 мс.",
+        "Сначала отдельный минимальный эксперимент с предпочтительным BLE interval 15–30 мс вместо 20–75 мс; без нового API, изменения RF/read, GUI, MTU и очередей.",
+        "Сокращение второй паузы reset 10 мс только для 2008 оставлено отдельным RF-экспериментом: номинальный потенциал до 0.64 с на 64 блока, аппаратно не проверено."
+      ]
     }
   },
   "later_user_report": {
