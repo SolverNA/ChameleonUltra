@@ -441,7 +441,7 @@
       "stage": "V9",
       "source_commit": "ac7451ec8d3a261a7919acb9725bbac0074d24e9",
       "firmware_version": "v2.2.0-87-gac7451e",
-      "status": "usb_batch_validated_ble_pending",
+      "status": "usb_and_linux_ble_validated_iphone_pending",
       "date": "2026-12-30",
       "runs_per_chunk": 1,
       "usb": {
@@ -575,8 +575,134 @@
         }
       },
       "linux_ble": {
-        "status": "not_measured",
-        "reason": "Local bluetooth.service inactive; starting requires interactive authorization; no firmware BLE performance claim."
+        "4": {
+          "single": {
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 64,
+              "wall_seconds": 3.8476610070028983,
+              "rpc_total_seconds": 3.846204638997733,
+              "min_seconds": 0.05044952500247746,
+              "median_seconds": 0.06071884849916387,
+              "max_seconds": 0.0706680299990694,
+              "request_payload_bytes": 0,
+              "response_payload_bytes": 64,
+              "rpc_count": 64
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 64,
+              "wall_seconds": 3.83840740800224,
+              "rpc_total_seconds": 3.8363834229821805,
+              "min_seconds": 0.05055270099910558,
+              "median_seconds": 0.0608790685000713,
+              "max_seconds": 0.07135229499908746,
+              "request_payload_bytes": 512,
+              "response_payload_bytes": 1024,
+              "rpc_count": 64
+            },
+            "restored": true
+          },
+          "batch": {
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 16,
+              "wall_seconds": 0.9657750070000475,
+              "rpc_total_seconds": 0.9650187439838191,
+              "min_seconds": 0.051048469002125785,
+              "median_seconds": 0.06093363749823766,
+              "max_seconds": 0.061331434997555334,
+              "request_payload_bytes": 288,
+              "response_payload_bytes": 512,
+              "rpc_count": 16
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 16,
+              "wall_seconds": 2.396450203999848,
+              "rpc_total_seconds": 2.3957804999954533,
+              "min_seconds": 0.14184870600001886,
+              "median_seconds": 0.15206643499914207,
+              "max_seconds": 0.15293932499844232,
+              "request_payload_bytes": 800,
+              "response_payload_bytes": 1472,
+              "rpc_count": 16
+            },
+            "restored": true
+          }
+        },
+        "32": {
+          "single": {
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 64,
+              "wall_seconds": 3.8761588169982133,
+              "rpc_total_seconds": 3.874712595006713,
+              "min_seconds": 0.05038690799847245,
+              "median_seconds": 0.060844034000183456,
+              "max_seconds": 0.09120193299895618,
+              "request_payload_bytes": 0,
+              "response_payload_bytes": 64,
+              "rpc_count": 64
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 64,
+              "wall_seconds": 3.8925380220025545,
+              "rpc_total_seconds": 3.890768315992318,
+              "min_seconds": 0.050462471997889224,
+              "median_seconds": 0.06092878199888219,
+              "max_seconds": 0.09159067500149831,
+              "request_payload_bytes": 512,
+              "response_payload_bytes": 1024,
+              "rpc_count": 64
+            },
+            "restored": true
+          },
+          "batch": {
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 2,
+              "wall_seconds": 0.12212918899967917,
+              "rpc_total_seconds": 0.12195653700109688,
+              "min_seconds": 0.060743793001165614,
+              "median_seconds": 0.06097826850054844,
+              "max_seconds": 0.06121274399993126,
+              "request_payload_bytes": 260,
+              "response_payload_bytes": 456,
+              "rpc_count": 2
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 2,
+              "wall_seconds": 1.8575977660002536,
+              "rpc_total_seconds": 1.8573861209988536,
+              "min_seconds": 0.9235012200006167,
+              "median_seconds": 0.9286930604994268,
+              "max_seconds": 0.9338849009982368,
+              "request_payload_bytes": 772,
+              "response_payload_bytes": 1416,
+              "rpc_count": 2
+            },
+            "restored": true
+          }
+        }
       },
       "iphone_measurement": "not_measured",
       "full_dump_bytes": 1024,
@@ -612,14 +738,17 @@
         "USBchunk4: одиночное1.9489с,пакетное1.7858с;64→16RPC. GETmode0.6538→0.1632с. USBchunk32:1.9525→1.7458с,64→2RPC,GET0.6526→0.0206с.",
         "Full1024B во всех USBметодах совпал со свежим V8baseline;21запись настроек иruntime сохранены. BLE/iPhone пока не измерены; Linuxрезультаты не подменяют телефонные.",
         "Первая DFUпопытка завершиласьLIBUSB_NO_DEVICE, без успешной записи. Преждевременный parallelverify создал конкуренцию, точная причина не доказана. Повтор с единственным владельцем USB успешно установилV9.",
-        "Непрерывное slidingwindow не реализовано: выбран пакетныйрежим, совместимый с существующимLua API. Записи/DFU/пределныеответы/неописанные команды не добавлены вMVP."
+        "Непрерывное slidingwindow не реализовано: выбран пакетныйрежим, совместимый с существующимLua API. Записи/DFU/пределныеответы/неописанные команды не добавлены вMVP.",
+        "После локального запуска службыBluetooth адаптер оказалсяsoft-blocked. rfkillunblock+poweron включилиего без измененияавтозапуска; BLEизмерения завершены:single3.8384→batch4 2.39645с,64→16RPC; GET3.84766→0.965775с. Batch32 1.85760с,2RPC;наiPhoneнепереноситьэтирезультатыбеззамера."
       ],
       "checks": [
         "Author firmware actual-C focused hostcheck; independently reviewed dispatcher/parser/client.",
         "Python selfcheck,18Lua synthetic scenarios and JSONcode==Lua passed; rerun focused checks after cmdID fix passed.",
         "Clean pinned officialDocker APP-only build, manifest/hash/twowayDFUbounds passed.",
-        "Owned device USB single/batch chunks4/32, allGETs, malformedpacket rejections and freshprivatebaseline compare passed."
-      ]
+        "Owned device USB single/batch chunks4/32, allGETs, malformedpacket rejections and freshprivatebaseline compare passed.",
+        "LinuxBLE same-firmware single/batch chunks4/32, all normalized1024B matches fresh baseline, mode/slot restored; large batch request/response fragmentation exercised by serial bridge."
+      ],
+      "full_dump_matches_fresh_baseline_usb_and_ble": true
     }
   ],
   "shared_decisions": [
@@ -641,7 +770,7 @@
       "linux_ble_seconds": 9.597264498002914,
       "later_user_reported_seconds": 17
     },
-    "next_phase": "Start existing host Bluetooth service after local authorization, then same-firmware BLE single/batch comparison; iPhone import/timing of plugin. No further firmware optimization before measuring V9.",
+    "next_phase": "User imports published Lua plugin into unchanged iPhone GUI and times known-key data read; no more firmware changes before phone result. Other cards/access conditions remain untested.",
     "fractional_auth_timeout": {
       "status": "deferred",
       "candidate_ms": 2.5,
@@ -858,7 +987,7 @@
       "result_stage": "V8"
     },
     "batch_rpc": {
-      "status": "usb_validated_ble_pending",
+      "status": "usb_and_linux_ble_validated_iphone_pending",
       "command": 1990,
       "request": "u8 version1,count1..32; repeatedBEu16 cmd,len,payload",
       "response": "outerSUCCESS;u8 version1,requested,executed,stop; executed*(BEu16cmd,status,len,data)",
