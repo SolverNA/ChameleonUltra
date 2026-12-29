@@ -18,7 +18,7 @@ local function put16(t, n)
 end
 for _, scenario in ipairs({"ok", "fallback", "bad_b", "timeout", "truncated", "count", "command",
     "status", "short_block", "stop2", "trailing", "wrong_uid", "wrong_after", "not_reader",
-    "cancel_selection", "unsupported", "missing_trailer", "export_padding"}) do
+    "cancel_selection", "unsupported", "missing_trailer", "export_padding", "old_firmware", "version", "uid7", "uid10"}) do
     local reference = {id = "synthetic-source", name = "Synthetic known-key card", tag = 1001,
         sak = 8, uid = "00000000", atqa = {0, 0}, ats = {}, data = {}}
     for block = 0, 63 do
@@ -32,6 +32,8 @@ for _, scenario in ipairs({"ok", "fallback", "bad_b", "timeout", "truncated", "c
         end
     end
     if scenario == "missing_trailer" then reference.data[4] = {} end
+    local uid_length = scenario == "uid7" and 7 or (scenario == "uid10" and 10 or 4)
+    reference.uid = string.rep("00", uid_length)
     local original = copy(reference)
     local scans, saves, batches, updates, attempts = 0, 0, 0, 0, {}
     chameleon = {
@@ -42,13 +44,22 @@ for _, scenario in ipairs({"ok", "fallback", "bad_b", "timeout", "truncated", "c
             scan14443aTag = function()
                 scans = scans + 1
                 local wrong = scenario == "wrong_uid" or (scenario == "wrong_after" and scans == 2)
-                return {uid = {wrong and 1 or 0, 0, 0, 0}, sak = 8, atqa = {0, 0}, ats = {}}
+                local uid = {}
+                for i = 1, uid_length do uid[i] = (i == 1 and wrong) and 1 or 0 end
+                return {uid = uid, sak = 8, atqa = {0, 0}, ats = {}}
             end,
             raw = function(command, payload)
-                assert(command == 1990 and payload[1] == 1 and payload[2] <= 4)
+                assert(command == 1990 and payload[1] == 2 and payload[2] <= 4 and payload[3] == uid_length)
+                for i = 1, uid_length do assert(payload[3 + i] == 0) end
                 batches = batches + 1
+                if scenario == "old_firmware" then return {command = command, status = 96, data = {}} end
+                local start = 4 + uid_length
+                if payload[start] == 3 and payload[start + 1] == 234 then
+                    assert(batches == 1 and scans == 0 and payload[2] == 1 and #payload == start + 3)
+                    return {command = command, status = 104, data = {2, 1, 1, 0, 3, 234, 0, 104, 0, 1, 1}}
+                end
                 if scenario == "timeout" then error("synthetic timeout") end
-                local response, count, offset, failed = {1, payload[2], 0, 0}, 0, 3, false
+                local response, count, offset, failed = {2, payload[2], 0, 0}, 0, start, false
                 for _ = 1, payload[2] do
                     assert(payload[offset] == 7 and payload[offset + 1] == 216
                         and payload[offset + 2] == 0 and payload[offset + 3] == 8)
@@ -66,6 +77,7 @@ for _, scenario in ipairs({"ok", "fallback", "bad_b", "timeout", "truncated", "c
                     if status ~= 0 then failed = true; break end
                 end
                 response[3], response[4] = count, failed and 1 or 0
+                if scenario == "version" then response[1] = 1 end
                 if scenario == "truncated" then response[#response] = nil end
                 if scenario == "count" then response[2] = 32 end
                 if scenario == "command" then response[6] = 215 end
@@ -106,8 +118,8 @@ for _, scenario in ipairs({"ok", "fallback", "bad_b", "timeout", "truncated", "c
             info = function() end,
         },
     }
-    local ok = pcall(dofile, source)
-    local success = scenario == "ok" or scenario == "fallback"
+    local ok, failure = pcall(dofile, source)
+    local success = scenario == "ok" or scenario == "fallback" or scenario == "uid7" or scenario == "uid10"
     assert(ok == (success or scenario == "cancel_selection"), scenario)
     assert(saves == (success and 1 or 0) and eq(reference, original), scenario)
     if success then
@@ -118,13 +130,16 @@ for _, scenario in ipairs({"ok", "fallback", "bad_b", "timeout", "truncated", "c
                 seen[attempt[1]], successful = true, successful + 1
             end
         end
-        assert(successful == 64 and updates == batches - (scenario == "fallback" and 1 or 0))
+        assert(successful == 64 and updates == batches - 1 - (scenario == "fallback" and 1 or 0))
         if scenario == "fallback" then
             local sector = {}
             for _, attempt in ipairs(attempts) do if attempt[1] >= 4 and attempt[1] <= 7 then sector[#sector + 1] = attempt end end
             assert(eq(sector, {{4, 96, 0}, {5, 96, 6}, {5, 97, 0}, {6, 96, 0}, {7, 96, 0}}))
         end
     end
-    if scenario == "timeout" then assert(batches == 1 and #attempts == 0) end
+    if scenario == "timeout" then assert(batches == 2 and #attempts == 0) end
+    if scenario == "old_firmware" then
+        assert(batches == 1 and scans == 0 and #attempts == 0 and string.find(failure, "формат 2", 1, true))
+    end
 end
 print("batch plugin selfcheck passed")

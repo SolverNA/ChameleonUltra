@@ -24,9 +24,16 @@ def expected_status(command):
     return 0 if command == 2008 else SUCCESS
 
 
-def encode_batch(operations):
+def encode_batch(operations, version=1, uid=None):
     require(1 <= len(operations) <= 32)
-    payload = bytearray([1, len(operations)])
+    require(version in (1, 2))
+    payload = bytearray([version, len(operations)])
+    if version == 2:
+        require(isinstance(uid, bytes) and len(uid) in (4, 7, 10))
+        payload.append(len(uid))
+        payload.extend(uid)
+    else:
+        require(uid is None)
     for command, data in operations:
         require(command in COMMANDS and len(data) == COMMANDS[command][0])
         if command == 2008:
@@ -47,12 +54,13 @@ def validate_result(command, status, data):
             require(data in (b'\x00', b'\x01'))
 
 
-def parse_batch(response, operations):
+def parse_batch(response, operations, version=1):
     require(response.cmd == BATCH and response.status == SUCCESS)
     data = response.data
     require(4 <= len(data) <= 4096)
-    version, requested, executed, stop = data[:4]
-    require(version == 1 and requested == len(operations) and 1 <= executed <= requested)
+    require(version in (1, 2) and 1 <= len(operations) <= 32)
+    returned_version, requested, executed, stop = data[:4]
+    require(returned_version == version and requested == len(operations) and 1 <= executed <= requested)
     require(stop in (0, 1, 2))
     require(stop != 0 or executed == requested)
     results, offset = [], 4
@@ -108,6 +116,8 @@ def profile(args, output, collector=None):
 
     uid = bytes.fromhex(args.expected_uid)
     require(len(uid) in (4, 7, 10) and 1 <= args.chunk_size <= 32)
+    version = 2 if getattr(args, 'session', False) else 1
+    output['protocol'] = version
     keys = load_known_keys(args.known_dump)
     private = {}
 
@@ -141,7 +151,9 @@ def profile(args, output, collector=None):
 
         def run(operations):
             if batching:
-                return parse_batch(com.send_cmd_sync(BATCH, encode_batch(operations), timeout=5), operations)
+                return parse_batch(com.send_cmd_sync(
+                    BATCH, encode_batch(operations, version, uid if version == 2 else None),
+                    timeout=5), operations, version)
             require(len(operations) == 1)
             command, data = operations[0]
             response = com.send_cmd_sync(command, data, timeout=5)
@@ -158,6 +170,12 @@ def profile(args, output, collector=None):
             require(type(original_mode) is bool)
             original_slot = cmd.get_active_slot()
             require(BATCH in cmd.get_device_capabilities())
+            firmware = cmd.get_git_version()
+            require(type(firmware) is str and firmware)
+            result['firmware'] = firmware
+            if 'firmware' in output:
+                require(output['firmware'] == firmware)
+            output['firmware'] = firmware
             if not original_mode:
                 cmd.set_device_reader_mode(True)
             guard()
@@ -210,8 +228,8 @@ def selfcheck():
     from types import SimpleNamespace as NS
     from unittest.mock import patch
 
-    def reply(ops, records, stop=0):
-        body = bytes([1, len(ops), len(records), stop])
+    def reply(ops, records, stop=0, version=1):
+        body = bytes([version, len(ops), len(records), stop])
         for command, status, data in records:
             body += struct.pack('!HHH', command, status, len(data)) + data
         return NS(cmd=BATCH, status=SUCCESS, data=body)
@@ -250,6 +268,31 @@ def selfcheck():
         else:
             raise AssertionError('malformed response accepted')
 
+    for version in (1, 2):
+        for uid_length in (4, 7, 10):
+            uid = bytes(uid_length) if version == 2 else None
+            request = encode_batch(ops, version, uid)
+            header = bytes([version, 2]) + (bytes([uid_length]) + uid if uid is not None else b'')
+            assert request == header + struct.pack('!HHHH', 1002, 0, 1002, 0)
+        response = reply(ops, [(1002, SUCCESS, b'\x01')] * 2, version=version)
+        assert parse_batch(response, ops, version)[1] == 0
+        for bad in [response.data[:n] for n in range(len(response.data))] + [bytes([3 - version]) + response.data[1:]]:
+            try:
+                parse_batch(NS(cmd=BATCH, status=SUCCESS, data=bad), ops, version)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('invalid session response accepted')
+    reads = [(2008, bytes([0x60, block]) + bytes(6)) for block in range(32)]
+    assert len(encode_batch(reads, 2, bytes(10))) == 397
+    for uid in (None, b'', bytes(3), bytes(5), bytes(11)):
+        try:
+            encode_batch(ops, 2, uid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('invalid session UID accepted')
+
     class Com:
         scenario = 'ok'
         instances = []
@@ -261,8 +304,15 @@ def selfcheck():
         def close(self): self.opened = False
         def send_cmd_sync(self, command, data=None, **kw):
             if command == BATCH:
-                assert data[:1] == b'\x01'
+                version = data[0]
+                assert version in (1, 2)
                 count, offset, operations = data[1], 2, []
+                if version == 2:
+                    size = data[2]
+                    assert size in (4, 7, 10) and data[3:3 + size] == bytes(size)
+                    offset = 3 + size
+                    if self.scenario == 'old_firmware':
+                        return NS(cmd=BATCH, status=0x60, data=b'')
                 for _ in range(count):
                     inner, size = struct.unpack_from('!HH', data, offset)
                     offset += 4
@@ -275,7 +325,7 @@ def selfcheck():
                     records.append((inner, response.status, response.data))
                     if response.status != expected_status(inner):
                         break
-                return reply(operations, records, int(records[-1][1] != expected_status(records[-1][0])))
+                return reply(operations, records, int(records[-1][1] != expected_status(records[-1][0])), version)
             if command == 1002:
                 return NS(cmd=command, status=SUCCESS, data=bytes([self.mode]))
             assert command == 2008 and self.mode
@@ -295,7 +345,8 @@ def selfcheck():
         def __init__(self, com): self.com = com
         def get_device_mode(self): return self.com.mode
         def set_device_reader_mode(self, mode): self.com.mode = mode
-        def get_active_slot(self): return 2
+        def get_active_slot(self): return 3 if Com.scenario == 'slot_changed' and self.com.scans else 2
+        def get_git_version(self): return 'synthetic-firmware'
         def get_device_capabilities(self): return [] if Com.scenario == 'unsupported' else [BATCH]
         def hf14a_scan(self):
             self.com.scans += 1
@@ -310,28 +361,33 @@ def selfcheck():
             data[sector * 64 + 58:sector * 64 + 64] = bytes([0xb0 + sector]) * 6
         path.write_bytes(data)
         args = NS(port='synthetic', known_dump=str(path), expected_uid='00000000', chunk_size=4)
-        for scenario in ('ok', 'fallback', 'was_reader', 'bad_b', 'bad_length', 'timeout', 'wrong_uid', 'wrong_after', 'unsupported'):
-            Com.scenario, Com.instances = scenario, []
-            output, collector = {}, {}
-            try:
-                profile(args, output, collector)
-            except (ValueError, TimeoutError):
-                assert scenario not in ('ok', 'fallback', 'was_reader')
-            else:
-                assert scenario in ('ok', 'fallback', 'was_reader') and output['equal']
-                assert len(Com.instances) == 2 and collector['single'] == collector['batch']
-                for instance in Com.instances:
-                    successful = [block for block, kind in instance.read if not (scenario == 'fallback' and block == 5 and kind == 0x60)]
-                    assert successful == list(range(64))
-                    if scenario == 'fallback':
-                        assert [(n, k) for n, k in instance.read if n in (4, 5, 6, 7)] == [(4, 96), (5, 96), (5, 97), (6, 96), (7, 96)]
-                for name in ('single', 'batch'):
-                    assert output[name]['dump']['fallback_b'] == int(scenario == 'fallback')
-                assert output['single']['get_device_mode']['rpc_count'] == 64
-                assert output['batch']['get_device_mode']['rpc_count'] == 16
-            assert all(c.mode == (scenario == 'was_reader') and not c.opened for c in Com.instances)
-            encoded = json.dumps(output)
-            assert all(secret not in encoded for secret in ('private payload', str(path), args.expected_uid, data.hex()))
+        for session in (False, True):
+            args.session = session
+            for scenario in ('ok', 'fallback', 'was_reader', 'bad_b', 'bad_length', 'timeout', 'wrong_uid', 'wrong_after', 'unsupported', 'slot_changed', 'old_firmware'):
+                Com.scenario, Com.instances = scenario, []
+                output, collector = {}, {}
+                try:
+                    profile(args, output, collector)
+                except (ValueError, TimeoutError):
+                    assert scenario not in ('ok', 'fallback', 'was_reader') and (scenario != 'old_firmware' or session)
+                else:
+                    assert (scenario in ('ok', 'fallback', 'was_reader') or (scenario == 'old_firmware' and not session)) and output['equal']
+                    assert output['protocol'] == (2 if session else 1) and output['firmware'] == 'synthetic-firmware'
+                    assert len(Com.instances) == 2 and collector['single'] == collector['batch']
+                    for instance in Com.instances:
+                        successful = [block for block, kind in instance.read if not (scenario == 'fallback' and block == 5 and kind == 0x60)]
+                        assert successful == list(range(64))
+                        if scenario == 'fallback':
+                            assert [(n, k) for n, k in instance.read if n in (4, 5, 6, 7)] == [(4, 96), (5, 96), (5, 97), (6, 96), (7, 96)]
+                    for name in ('single', 'batch'):
+                        assert output[name]['dump']['fallback_b'] == int(scenario == 'fallback')
+                    assert output['single']['get_device_mode']['rpc_count'] == 64
+                    assert output['batch']['get_device_mode']['rpc_count'] == 16
+                assert all(c.mode == (scenario == 'was_reader') and not c.opened for c in Com.instances)
+                assert all(result['restored'] == (scenario != 'slot_changed')
+                           for name, result in output.items() if name in ('single', 'batch'))
+                encoded = json.dumps(output)
+                assert all(secret not in encoded for secret in ('private payload', str(path), args.expected_uid, data.hex()))
     return {'selfcheck': 'passed'}
 
 
@@ -341,6 +397,7 @@ def main():
     parser.add_argument('known_dump', nargs='?', help='1024-byte export containing already known sector A/B keys')
     parser.add_argument('--expected-uid')
     parser.add_argument('--chunk-size', type=int, default=4, choices=range(1, 33))
+    parser.add_argument('--session', action='store_true', help='use format 2 sector sessions with expected UID')
     parser.add_argument('--selfcheck', action='store_true')
     args = parser.parse_args()
     output = {'schema_version': 1, 'chunk_size': args.chunk_size}

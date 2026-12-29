@@ -30,7 +30,7 @@ local supported = false
 for _, command in ipairs(api.device.getDeviceCapabilities()) do
     if command == BATCH then supported = true end
 end
-assert(supported, "Прошивка не поддерживает batch RPC (1990).")
+assert(supported, "Прошивка не поддерживает пакетное чтение. Обнови прошивку устройства.")
 local cards, choices = {}, {}
 for _, card in ipairs(api.cards.list()) do
     if card.tag == 1001 and card.sak == 8 then
@@ -60,6 +60,10 @@ end
 local expected_uid = string.upper(string.gsub(reference.uid, "%s", ""))
 assert((#expected_uid == 8 or #expected_uid == 14 or #expected_uid == 20)
     and string.match(expected_uid, "^[0-9A-F]+$"), "Некорректный UID сохранённой карты.")
+local uid_bytes = {}
+for i = 1, #expected_uid, 2 do
+    uid_bytes[#uid_bytes + 1] = tonumber(string.sub(expected_uid, i, i + 1), 16)
+end
 local function guard()
     local identity = api.device.scan14443aTag()
     assert(identity ~= nil and identity.sak == 8 and hex(identity.uid) == expected_uid,
@@ -67,42 +71,57 @@ local function guard()
     return identity
 end
 local slot = api.slots.getActiveSlot()
-local identity = guard()
 
 local function batch(operations)
-    local payload = {1, #operations}
+    assert(#operations >= 1 and #operations <= CHUNK, "Некорректный размер пакета.")
+    local payload = {2, #operations, #uid_bytes}
+    append(payload, uid_bytes)
     for _, operation in ipairs(operations) do
-        append(payload, {7, 216, 0, 8, operation.kind, operation.block})
-        append(payload, operation.key)
+        if operation.command == 1002 then
+            append(payload, {3, 234, 0, 0})
+        else
+            append(payload, {7, 216, 0, 8, operation.kind, operation.block})
+            append(payload, operation.key)
+        end
     end
-    -- Four operations keep the request at 50 bytes plus legacy framing; GUI timeout is 5s.
+    -- Four reads use at most 61 payload bytes with a 10-byte UID; GUI timeout is 5s.
     local ok, response = pcall(api.device.raw, BATCH, payload)
-    assert(ok and response ~= nil, "Batch RPC не ответил. Повторного чтения нет; переподключи устройство.")
-    assert(response.command == BATCH and response.status == SUCCESS, "Batch RPC отклонён устройством.")
+    assert(ok and response ~= nil, "Устройство не ответило. Повторного чтения нет; переподключи устройство.")
+    assert(response.command == BATCH, "Устройство вернуло ответ на другую команду.")
+    assert(response.status ~= 96, "Нужна прошивка с поддержкой чтения по секторам (формат 2). Обнови прошивку устройства.")
+    assert(response.status == SUCCESS, "Устройство отклонило пакетное чтение.")
     local value = bytes(response.data)
-    assert(#value >= 4 and #value <= 4096 and value[1] == 1 and value[2] == #operations,
-        "Некорректный заголовок batch RPC.")
+    assert(#value >= 4 and #value <= 4096 and value[1] == 2 and value[2] == #operations,
+        "Некорректный заголовок пакетного чтения.")
     local executed, stop, offset, results = value[3], value[4], 5, {}
     assert(executed >= 1 and executed <= #operations and (stop == 0 or stop == 1 or stop == 2)
-        and (stop ~= 0 or executed == #operations), "Некорректный счётчик batch RPC.")
+        and (stop ~= 0 or executed == #operations), "Некорректный счётчик пакетного чтения.")
     for index = 1, executed do
-        assert(offset + 5 <= #value, "Обрезан результат batch RPC.")
+        assert(offset + 5 <= #value, "Обрезан результат пакетного чтения.")
         local command, status, length = u16(value, offset), u16(value, offset + 2), u16(value, offset + 4)
         offset = offset + 6
-        assert(command == READ and length <= 16 and offset + length - 1 <= #value,
-            "Некорректный результат batch RPC.")
-        local failed = status ~= 0
-        assert(failed == (stop ~= 0 and index == executed), "Некорректная остановка batch RPC.")
-        assert(status ~= 0 or length == 16, "Неполный блок batch RPC.")
+        local expected_command = operations[index].command or READ
+        local expected_status = expected_command == READ and 0 or SUCCESS
+        local expected_length = expected_command == READ and 16 or 1
+        assert(command == expected_command and length <= expected_length and offset + length - 1 <= #value,
+            "Некорректный результат пакетного чтения.")
+        local failed = status ~= expected_status
+        assert(failed == (stop ~= 0 and index == executed), "Некорректная остановка пакетного чтения.")
+        assert(failed or length == expected_length, "Неполный блок пакетного чтения.")
         local data = {}
         for i = offset, offset + length - 1 do data[#data + 1] = value[i] end
         offset = offset + length
         results[index] = {status = status, data = data}
     end
-    assert(offset == #value + 1 and stop ~= 2, "Внутренняя ошибка batch RPC. Результат не сохранён.")
+    assert(offset == #value + 1 and stop ~= 2, "Внутренняя ошибка пакетного чтения. Результат не сохранён.")
     return results
 end
 
+-- A GET-only probe rejects old firmware before any card operation and opens no RF session.
+local probe = batch({{command = 1002}})
+assert(#probe == 1 and probe[1].status == SUCCESS and probe[1].data[1] == 1,
+    "Устройство должно оставаться в режиме чтения.")
+local identity = guard()
 local data, next_block, completed = {}, 0, 0
 while next_block < 64 do
     local operations = {}
@@ -122,7 +141,7 @@ while next_block < 64 do
                 "Не прочитан блок сохранённым ключом B: " .. tostring(operation.block))
             result = fallback[1]
         end
-        assert(data[operation.block + 1] == nil, "Повторный блок batch RPC.")
+        assert(data[operation.block + 1] == nil, "Повторный блок пакетного чтения.")
         data[operation.block + 1] = result.data
         completed = completed + 1
         next_block = operation.block + 1
