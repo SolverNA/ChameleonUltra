@@ -162,7 +162,7 @@ int main(void) {
         record(p + 4, 2008, STATUS_PAR_ERR, 0);
     }
     /* Bad final entries must not execute even an earlier valid read. */
-    uint16_t forbidden[] = {0, 1001, 1003, 1010, 1013, 1014, 1035, 1043, 2000, 2009, 2012, 2015, 4008, 65535};
+    uint16_t forbidden[] = {0, 1001, 1003, 1010, 1013, 1014, 1035, 1990, 2000, 2009, 2012, 2015, 4008, 65535};
     for (unsigned i = 0; i < sizeof(forbidden) / sizeof(forbidden[0]); i++) {
         reset(); add(2008, 8, 0); add(forbidden[i], 0, 0); run(STATUS_PAR_ERR);
     }
@@ -179,7 +179,7 @@ int main(void) {
     reset(); request[1] = 1; used = 4097; run(STATUS_PAR_ERR);
     reset(); add(1000, 0, 0); request[4] = request[5] = 255; run(STATUS_PAR_ERR);
     reset(); used = 1; run(STATUS_PAR_ERR);
-    reset(); on_data_frame_received(1043, 0, 2, NULL); assert(sends == 1 && calls == 0);
+    reset(); on_data_frame_received(1990, 0, 2, NULL); assert(sends == 1 && calls == 0);
 
     /* Oversized build-time version strings must fail budget preflight. */
     reset(); for (unsigned i = 0; i < 32; i++) add(1017, 0, 0);

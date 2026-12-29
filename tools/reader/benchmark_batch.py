@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 from benchmark import CLI, require
 from benchmark_dump import load_known_keys, summarize
 
-BATCH = 1043
+BATCH = 1990
 SUCCESS = 0x68
 # command: (request bytes, successful response bytes; None means nonempty text)
 COMMANDS = {1000: (0, 2), 1002: (0, 1), 1017: (0, None),

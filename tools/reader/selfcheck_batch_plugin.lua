@@ -38,14 +38,14 @@ for _, scenario in ipairs({"ok", "fallback", "bad_b", "timeout", "truncated", "c
         device = {
             connected = function() return true end,
             isReaderDeviceMode = function() return scenario ~= "not_reader" end,
-            getDeviceCapabilities = function() return scenario == "unsupported" and {} or {1043} end,
+            getDeviceCapabilities = function() return scenario == "unsupported" and {} or {1990} end,
             scan14443aTag = function()
                 scans = scans + 1
                 local wrong = scenario == "wrong_uid" or (scenario == "wrong_after" and scans == 2)
                 return {uid = {wrong and 1 or 0, 0, 0, 0}, sak = 8, atqa = {0, 0}, ats = {}}
             end,
             raw = function(command, payload)
-                assert(command == 1043 and payload[1] == 1 and payload[2] <= 4)
+                assert(command == 1990 and payload[1] == 1 and payload[2] <= 4)
                 batches = batches + 1
                 if scenario == "timeout" then error("synthetic timeout") end
                 local response, count, offset, failed = {1, payload[2], 0, 0}, 0, 3, false

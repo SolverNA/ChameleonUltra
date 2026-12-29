@@ -1,5 +1,5 @@
 local api = chameleon
-local BATCH, READ, SUCCESS, CHUNK = 1043, 2008, 104, 4
+local BATCH, READ, SUCCESS, CHUNK = 1990, 2008, 104, 4
 local function bytes(value, length)
     assert(type(value) == "table" and (length == nil or #value == length), "Неполные данные.")
     for _, byte in ipairs(value) do
@@ -30,7 +30,7 @@ local supported = false
 for _, command in ipairs(api.device.getDeviceCapabilities()) do
     if command == BATCH then supported = true end
 end
-assert(supported, "Прошивка не поддерживает batch RPC (1043).")
+assert(supported, "Прошивка не поддерживает batch RPC (1990).")
 local cards, choices = {}, {}
 for _, card in ipairs(api.cards.list()) do
     if card.tag == 1001 and card.sak == 8 then
