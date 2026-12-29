@@ -138,6 +138,22 @@ int main(void) {
     assert(send_step == 4 && offsets[0] == 0 && offsets[1] == 20 && offsets[2] == 20 && offsets[3] == 40);
     assert(lengths[0] == 20 && lengths[1] == 20 && lengths[2] == 20 && lengths[3] == 10);
     info = snapshot(); assert(info.notification_success_count == 3 && info.notification_resources_count == 1);
+    /* Busy/resources retain the current fragment; terminal errors must not retry. */
+    send_step = 0; send_steps = 2;
+    send_results[0] = NRF_ERROR_BUSY; send_results[1] = NRF_SUCCESS;
+    nus_data_response(bytes, 10);
+    assert(send_step == 2 && offsets[0] == 0 && offsets[1] == 0);
+    uint32_t terminal[] = {NRF_ERROR_INVALID_STATE, NRF_ERROR_NOT_FOUND};
+    for (unsigned i = 0; i < ARRAYLEN(terminal); i++) {
+        send_step = 0; send_steps = 1; send_results[0] = terminal[i];
+        nus_data_response(bytes, 50); assert(send_step == 1 && g_is_ble_connected);
+        send_step = 0; send_steps = 2;
+        send_results[0] = NRF_SUCCESS; send_results[1] = terminal[i];
+        nus_data_response(bytes, 50); assert(send_step == 2 && offsets[1] == 20);
+    }
+    send_step = 0; send_steps = 1; disconnect_at = 1; send_results[0] = NRF_ERROR_RESOURCES;
+    nus_data_response(bytes, 50); assert(send_step == 1 && !g_is_ble_connected);
+    disconnect_at = 0;
     m_link_info.notification_resources_count = 0x01020304;
     info = snapshot(); check_wire(&info);
     ble_link_info_t again = snapshot(); assert(memcmp(&again, &info, sizeof(info)) == 0);
@@ -181,7 +197,7 @@ def main():
             str(source), "-o", str(binary),
         ], check=True)
         subprocess.run([str(binary)], check=True)
-    print("BLE link: SDK event types, atomic snapshot, 48-byte wire, notification counters and queue configuration passed")
+    print("BLE link: SDK events, atomic snapshot, wire, queue and bounded NUS terminal errors passed")
 
 
 if __name__ == "__main__":

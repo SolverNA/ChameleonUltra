@@ -250,12 +250,12 @@ void nus_data_response(uint8_t *p_data, uint16_t length) {
             remain = length - count;
         }
         // NRF_LOG_INFO("Data send length(count): %d", count);
+        // Disabled notifications or a missing client cannot recover by spinning.
+        if (err_code == NRF_ERROR_INVALID_STATE || err_code == NRF_ERROR_NOT_FOUND) return;
         if (err_code == NRF_ERROR_BUSY) {
             continue;
         }
-        if ((err_code != NRF_ERROR_INVALID_STATE) &&
-                (err_code != NRF_ERROR_RESOURCES) &&
-                (err_code != NRF_ERROR_NOT_FOUND)) {
+        if (err_code != NRF_ERROR_RESOURCES) {
             APP_ERROR_CHECK(err_code);
         }
 
