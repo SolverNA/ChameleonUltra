@@ -51,6 +51,7 @@
 #define DATA_CMD_GET_LONG_PRESS_THRESHOLD       (1041)
 #define DATA_CMD_SET_LONG_PRESS_THRESHOLD       (1042)
 #define DATA_CMD_EXECUTE_BATCH                  (1990)
+#define DATA_CMD_GET_LINK_INFO                  (1991)
 
 //
 // ******************************************************************

@@ -60,6 +60,17 @@ static data_frame_tx_t *cmd_processor_get_git_version(uint16_t cmd, uint16_t sta
     return data_frame_make(cmd, STATUS_SUCCESS, strlen(GIT_VERSION), (uint8_t *)GIT_VERSION);
 }
 
+static data_frame_tx_t *cmd_processor_get_link_info(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
+    if (length != 0) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+    ble_link_info_t info;
+    ble_get_link_info(&info);
+    uint32_t payload[12];
+    _Static_assert(sizeof(payload) == sizeof(info), "Link info wire size");
+    memcpy(payload, &info, sizeof(payload));
+    for (size_t i = 0; i < ARRAYLEN(payload); i++) payload[i] = U32HTONL(payload[i]);
+    return data_frame_make(cmd, STATUS_SUCCESS, sizeof(payload), (uint8_t *)payload);
+}
+
 
 static data_frame_tx_t *cmd_processor_get_device_model(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
     uint8_t resp_data = hw_get_device_type();
@@ -3428,6 +3439,7 @@ static cmd_data_map_t m_data_cmd_map[] = {
     {    DATA_CMD_GET_DEVICE_SETTINGS,          NULL,                        cmd_processor_get_device_settings,           NULL                   },
     {    DATA_CMD_GET_DEVICE_CAPABILITIES,      NULL,                        cmd_processor_get_device_capabilities,       NULL                   },
     {    DATA_CMD_EXECUTE_BATCH,                NULL,                        cmd_processor_execute_batch,                 NULL                   },
+    {    DATA_CMD_GET_LINK_INFO,                NULL,                        cmd_processor_get_link_info,                 NULL                   },
     {    DATA_CMD_GET_BLE_PAIRING_ENABLE,       NULL,                        cmd_processor_get_ble_pairing_enable,        NULL                   },
     {    DATA_CMD_SET_BLE_PAIRING_ENABLE,       NULL,                        cmd_processor_set_ble_pairing_enable,        NULL                   },
     {    DATA_CMD_GET_SLEEP_TIMEOUT,            NULL,                        cmd_processor_get_sleep_timeout,             NULL                   },

@@ -103,6 +103,47 @@ static ble_uuid_t m_adv_uuids[]          =                                      
 volatile bool g_is_ble_connected = false;
 volatile bool g_is_low_battery_shutdown = false;
 static ble_opt_t m_static_pin_option;
+static volatile ble_link_info_t m_link_info = { .schema = 1, .att_mtu = BLE_GATT_ATT_MTU_DEFAULT };
+
+void ble_get_link_info(ble_link_info_t *info) {
+    CRITICAL_REGION_ENTER();
+    *info = m_link_info;
+    CRITICAL_REGION_EXIT();
+}
+
+static void link_info_on_gap_event(ble_evt_t const *event) {
+    ble_gap_evt_t const *gap = &event->evt.gap_evt;
+    ble_gap_conn_params_t const *params;
+    switch (event->header.evt_id) {
+        case BLE_GAP_EVT_CONNECTED:
+            m_link_info = (ble_link_info_t){ .schema = 1, .connected = 1, .att_mtu = BLE_GATT_ATT_MTU_DEFAULT };
+            params = &gap->params.connected.conn_params;
+            break;
+        case BLE_GAP_EVT_DISCONNECTED:
+            m_link_info = (ble_link_info_t){ .schema = 1, .att_mtu = BLE_GATT_ATT_MTU_DEFAULT };
+            return;
+        case BLE_GAP_EVT_CONN_PARAM_UPDATE:
+            params = &gap->params.conn_param_update.conn_params;
+            break;
+#if !defined(S112) && !defined(S312) && !defined(S122)
+        case BLE_GAP_EVT_DATA_LENGTH_UPDATE:
+            m_link_info.tx_data_octets = gap->params.data_length_update.effective_params.max_tx_octets;
+            m_link_info.rx_data_octets = gap->params.data_length_update.effective_params.max_rx_octets;
+            return;
+        case BLE_GAP_EVT_PHY_UPDATE:
+            if (gap->params.phy_update.status == BLE_HCI_STATUS_CODE_SUCCESS) {
+                m_link_info.tx_phy = gap->params.phy_update.tx_phy;
+                m_link_info.rx_phy = gap->params.phy_update.rx_phy;
+            }
+            return;
+#endif
+        default:
+            return;
+    }
+    m_link_info.ci_units_1_25ms = params->max_conn_interval;
+    m_link_info.slave_latency = params->slave_latency;
+    m_link_info.supervision_units_10ms = params->conn_sup_timeout;
+}
 
 // Simple function to provide an index to the next input buffer
 // Will simply alernate between 0 and 1 when SAADC_BUF_COUNT is 2
@@ -199,6 +240,10 @@ void nus_data_response(uint8_t *p_data, uint16_t length) {
     do {
         remain = MIN(m_ble_nus_max_data_len, remain);
         err_code = ble_nus_data_send(&m_nus, p_data + count, &remain, m_conn_handle);
+        CRITICAL_REGION_ENTER();
+        if (err_code == NRF_SUCCESS) m_link_info.notification_success_count++;
+        else if (err_code == NRF_ERROR_RESOURCES) m_link_info.notification_resources_count++;
+        CRITICAL_REGION_EXIT();
         // NRF_LOG_INFO("Data send length(amount): %d", remain);
         if (err_code == NRF_SUCCESS) {
             count += remain;
@@ -400,6 +445,7 @@ static void on_adv_evt(ble_adv_evt_t ble_adv_evt) {
 static void ble_evt_handler(ble_evt_t const *p_ble_evt, void *p_context) {
     ret_code_t err_code;
 
+    link_info_on_gap_event(p_ble_evt);
     switch (p_ble_evt->header.evt_id) {
         case BLE_GAP_EVT_CONNECTED:
             sleep_timer_stop();
@@ -512,6 +558,7 @@ static void ble_stack_init(void) {
 void gatt_evt_handler(nrf_ble_gatt_t *p_gatt, nrf_ble_gatt_evt_t const *p_evt) {
     if ((m_conn_handle == p_evt->conn_handle) && (p_evt->evt_id == NRF_BLE_GATT_EVT_ATT_MTU_UPDATED)) {
         m_ble_nus_max_data_len = p_evt->params.att_mtu_effective - OPCODE_LENGTH - HANDLE_LENGTH;
+        m_link_info.att_mtu = p_evt->params.att_mtu_effective;
         NRF_LOG_INFO("Data len is set to 0x%X(%d)", m_ble_nus_max_data_len, m_ble_nus_max_data_len);
     }
     NRF_LOG_DEBUG("ATT MTU exchange completed. central 0x%x peripheral 0x%x",
