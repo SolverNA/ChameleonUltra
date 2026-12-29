@@ -1,0 +1,144 @@
+local api = chameleon
+local BATCH, READ, SUCCESS, CHUNK = 1043, 2008, 104, 4
+local function bytes(value, length)
+    assert(type(value) == "table" and (length == nil or #value == length), "Неполные данные.")
+    for _, byte in ipairs(value) do
+        assert(type(byte) == "number" and byte % 1 == 0 and byte >= 0 and byte <= 255,
+            "Некорректный байт.")
+    end
+    return value
+end
+local function hex(value)
+    local parts = {}
+    for _, byte in ipairs(bytes(value)) do parts[#parts + 1] = string.format("%02X", byte) end
+    return table.concat(parts)
+end
+local function u16(value, offset)
+    return value[offset] * 256 + value[offset + 1]
+end
+local function append(target, source)
+    for _, byte in ipairs(source) do target[#target + 1] = byte end
+end
+
+if not api.device.connected() then
+    api.ui.warning("Подключи Chameleon Ultra.")
+    return
+end
+-- GUI Stop kills Lua before cleanup can run; keep the existing mode untouched.
+assert(api.device.isReaderDeviceMode(), "Сначала включи режим чтения в GUI, затем запусти плагин.")
+local supported = false
+for _, command in ipairs(api.device.getDeviceCapabilities()) do
+    if command == BATCH then supported = true end
+end
+assert(supported, "Прошивка не поддерживает batch RPC (1043).")
+local cards, choices = {}, {}
+for _, card in ipairs(api.cards.list()) do
+    if card.tag == 1001 and card.sak == 8 then
+        cards[#cards + 1] = card
+        choices[#choices + 1] = tostring(#choices + 1) .. ". " .. card.name
+    end
+end
+assert(#cards > 0, "Нужна сохранённая Classic 1K с уже известными ключами A/B всех секторов.")
+local selected = api.ui.input("Сохранённая карта с известными ключами", {type = "choice", choices = choices})
+if selected == nil then return end
+local reference
+for i, choice in ipairs(choices) do
+    if selected == choice then reference = cards[i] end
+end
+assert(reference ~= nil, "Карта не выбрана.")
+assert(type(reference.data) == "table" and #reference.data == 64, "Нужна полная сохранённая Classic 1K.")
+for _, block in ipairs(reference.data) do bytes(block, 16) end
+local exported = bytes(api.cards.encode(reference, "bin"), 1024)
+local keys = {}
+for sector = 0, 15 do
+    keys[sector + 1] = {a = {}, b = {}}
+    for i = 1, 6 do
+        keys[sector + 1].a[i] = exported[sector * 64 + 48 + i]
+        keys[sector + 1].b[i] = exported[sector * 64 + 58 + i]
+    end
+end
+local expected_uid = string.upper(string.gsub(reference.uid, "%s", ""))
+assert((#expected_uid == 8 or #expected_uid == 14 or #expected_uid == 20)
+    and string.match(expected_uid, "^[0-9A-F]+$"), "Некорректный UID сохранённой карты.")
+local function guard()
+    local identity = api.device.scan14443aTag()
+    assert(identity ~= nil and identity.sak == 8 and hex(identity.uid) == expected_uid,
+        "Карта потеряна или заменена. Результат не сохранён.")
+    return identity
+end
+local slot = api.slots.getActiveSlot()
+local identity = guard()
+
+local function batch(operations)
+    local payload = {1, #operations}
+    for _, operation in ipairs(operations) do
+        append(payload, {7, 216, 0, 8, operation.kind, operation.block})
+        append(payload, operation.key)
+    end
+    -- Four operations keep the request at 50 bytes plus legacy framing; GUI timeout is 5s.
+    local ok, response = pcall(api.device.raw, BATCH, payload)
+    assert(ok and response ~= nil, "Batch RPC не ответил. Повторного чтения нет; переподключи устройство.")
+    assert(response.command == BATCH and response.status == SUCCESS, "Batch RPC отклонён устройством.")
+    local value = bytes(response.data)
+    assert(#value >= 4 and #value <= 4096 and value[1] == 1 and value[2] == #operations,
+        "Некорректный заголовок batch RPC.")
+    local executed, stop, offset, results = value[3], value[4], 5, {}
+    assert(executed >= 1 and executed <= #operations and (stop == 0 or stop == 1 or stop == 2)
+        and (stop ~= 0 or executed == #operations), "Некорректный счётчик batch RPC.")
+    for index = 1, executed do
+        assert(offset + 5 <= #value, "Обрезан результат batch RPC.")
+        local command, status, length = u16(value, offset), u16(value, offset + 2), u16(value, offset + 4)
+        offset = offset + 6
+        assert(command == READ and length <= 16 and offset + length - 1 <= #value,
+            "Некорректный результат batch RPC.")
+        local failed = status ~= 0
+        assert(failed == (stop ~= 0 and index == executed), "Некорректная остановка batch RPC.")
+        assert(status ~= 0 or length == 16, "Неполный блок batch RPC.")
+        local data = {}
+        for i = offset, offset + length - 1 do data[#data + 1] = value[i] end
+        offset = offset + length
+        results[index] = {status = status, data = data}
+    end
+    assert(offset == #value + 1 and stop ~= 2, "Внутренняя ошибка batch RPC. Результат не сохранён.")
+    return results
+end
+
+local data, next_block, completed = {}, 0, 0
+while next_block < 64 do
+    local operations = {}
+    for block = next_block, math.min(63, next_block + CHUNK - 1) do
+        local sector = keys[math.floor(block / 4) + 1]
+        operations[#operations + 1] = {block = block, kind = 96, key = sector.a}
+    end
+    local results = batch(operations)
+    for index, result in ipairs(results) do
+        local operation = operations[index]
+        if result.status ~= 0 then
+            assert(result.status == 6, "Не прочитан блок " .. tostring(operation.block)
+                .. ": статус " .. tostring(result.status))
+            local fallback = batch({{block = operation.block, kind = 97,
+                key = keys[math.floor(operation.block / 4) + 1].b}})
+            assert(#fallback == 1 and fallback[1].status == 0,
+                "Не прочитан блок сохранённым ключом B: " .. tostring(operation.block))
+            result = fallback[1]
+        end
+        assert(data[operation.block + 1] == nil, "Повторный блок batch RPC.")
+        data[operation.block + 1] = result.data
+        completed = completed + 1
+        next_block = operation.block + 1
+    end
+    api.ui.snackbar("Прочитано блоков: " .. tostring(completed) .. " / 64")
+end
+assert(completed == 64 and #data == 64, "Неполная карта. Результат не сохранён.")
+for sector = 0, 15 do
+    local trailer, supplied = bytes(data[sector * 4 + 4], 16), keys[sector + 1]
+    for i = 1, 6 do trailer[i], trailer[i + 10] = supplied.a[i], supplied.b[i] end
+end
+guard()
+assert(api.device.isReaderDeviceMode() and api.slots.getActiveSlot() == slot,
+    "Режим или активный слот изменился. Результат не сохранён.")
+local card = {name = reference.name .. " (batch read)", uid = expected_uid, tag = 1001,
+    sak = identity.sak, atqa = identity.atqa, ats = identity.ats, data = data}
+-- Omit the reference ID: cards.save creates a new entry and preserves the source.
+api.cards.save(card)
+api.ui.info("Прочитаны все 64 блока. Создана новая сохранённая карта: " .. card.name)
