@@ -6,7 +6,8 @@ GROUP(-lgcc -lc -lnosys)
 MEMORY
 {
   FLASH (rx) : ORIGIN = 0x27000, LENGTH = 0xCC000
-  RAM (rwx) :  ORIGIN = 0x20002ae8, LENGTH = 0x35518
+  /* Reserve 1 KiB more SoftDevice RAM for four notification credits; enable checks the actual need. */
+  RAM (rwx) :  ORIGIN = 0x20002ee8, LENGTH = 0x35118
 }
 
 SECTIONS

@@ -494,6 +494,12 @@ static void ble_stack_init(void) {
     err_code = nrf_sdh_ble_default_cfg_set(APP_BLE_CONN_CFG_TAG, &ram_start);
     APP_ERROR_CHECK(err_code);
 
+    ble_cfg_t cfg = {0};
+    cfg.conn_cfg.conn_cfg_tag = APP_BLE_CONN_CFG_TAG;
+    cfg.conn_cfg.params.gatts_conn_cfg.hvn_tx_queue_size = 4;
+    err_code = sd_ble_cfg_set(BLE_CONN_CFG_GATTS, &cfg, ram_start);
+    APP_ERROR_CHECK(err_code);
+
     // Enable BLE stack.
     err_code = nrf_sdh_ble_enable(&ram_start);
     APP_ERROR_CHECK(err_code);
