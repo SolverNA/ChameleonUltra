@@ -3240,14 +3240,79 @@ static uint16_t batch_read_u16(const uint8_t *data) {
     return ((uint16_t)data[0] << 8) | data[1];
 }
 
+#if defined(PROJECT_CHAMELEON_ULTRA)
+typedef struct {
+    picc_14a_tag_t tag;
+    uint8_t key[6];
+    uint8_t sector;
+    uint8_t type;
+    bool field_on;
+    bool authenticated;
+} batch_read_session_t;
+
+static void batch_read_session_cleanup(batch_read_session_t *session) {
+    if (session->field_on) {
+        pcd_14a_reader_mf1_unauth();
+        pcd_14a_reader_antenna_off();
+    }
+    // Volatile writes keep the copied credential and card state from surviving cleanup.
+    volatile uint8_t *state = (volatile uint8_t *)session;
+    for (size_t i = 0; i < sizeof(*session); i++) state[i] = 0;
+}
+
+static data_frame_tx_t *batch_read_session_read(batch_read_session_t *session,
+                                               uint8_t *payload, const uint8_t *uid,
+                                               uint8_t uid_length) {
+    uint8_t type = payload[0], block = payload[1];
+    uint8_t *key = payload + 2;
+    uint16_t status = STATUS_HF_TAG_OK;
+    if (!session->authenticated || session->sector != block / 4 ||
+            session->type != type || memcmp(session->key, key, sizeof(session->key)) != 0) {
+        batch_read_session_cleanup(session);
+        data_frame_tx_t *before = before_hf_reader_run(DATA_CMD_MF1_READ_ONE_BLOCK, 0, 8, payload);
+        if (before != NULL) return before;
+        session->field_on = true;
+        status = pcd_14a_reader_scan_auto(&session->tag);
+        if (status == STATUS_HF_TAG_OK && (session->tag.uid_len != uid_length ||
+                session->tag.sak != 0x08 || memcmp(session->tag.uid, uid, uid_length) != 0)) {
+            status = STATUS_HF_TAG_NO;
+        }
+        if (status == STATUS_HF_TAG_OK) {
+            status = pcd_14a_reader_mf1_auth(&session->tag, type, block, key);
+        }
+        if (status == STATUS_HF_TAG_OK) {
+            memcpy(session->key, key, sizeof(session->key));
+            session->sector = block / 4;
+            session->type = type;
+            session->authenticated = true;
+        }
+    }
+    uint8_t block_data[16] = {0};
+    if (status == STATUS_HF_TAG_OK) status = pcd_14a_reader_mf1_read(block, block_data);
+    if (status != STATUS_HF_TAG_OK) batch_read_session_cleanup(session);
+    return data_frame_make(DATA_CMD_MF1_READ_ONE_BLOCK, status,
+                           status == STATUS_HF_TAG_OK ? sizeof(block_data) : 0, block_data);
+}
+#endif
+
 static data_frame_tx_t *cmd_processor_execute_batch(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
     if (data == NULL || length < 2 || length > NETDATA_MAX_DATA_LENGTH ||
-            data[0] != 1 || data[1] < 1 || data[1] > 32) {
+            (data[0] != 1 && data[0] != 2) || data[1] < 1 || data[1] > 32) {
         return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+    }
+    uint8_t version = data[0], uid_length = 0;
+    size_t records_offset = 2;
+    if (version == 2) {
+        if (length < 3 || (data[2] != 4 && data[2] != 7 && data[2] != 10) ||
+                length < 3U + data[2]) {
+            return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        }
+        uid_length = data[2];
+        records_offset = 3 + uid_length;
     }
 
     // Validate the entire request and reserve every possible reply before running a handler.
-    size_t offset = 2, reply_limit = 4;
+    size_t offset = records_offset, reply_limit = 4;
     for (uint8_t i = 0; i < data[1]; i++) {
         if (length - offset < 4) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
         uint16_t inner_cmd = batch_read_u16(data + offset);
@@ -3260,6 +3325,9 @@ static data_frame_tx_t *cmd_processor_execute_batch(uint16_t cmd, uint16_t statu
         if (inner_cmd == DATA_CMD_MF1_READ_ONE_BLOCK && data[offset] != 0x60 && data[offset] != 0x61) {
             return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
         }
+        if (version == 2 && inner_cmd == DATA_CMD_MF1_READ_ONE_BLOCK && data[offset + 1] > 63) {
+            return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
+        }
         reply_limit += 6 + info->max_response;
         if (reply_limit > NETDATA_MAX_DATA_LENGTH) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
         offset += inner_length;
@@ -3267,18 +3335,30 @@ static data_frame_tx_t *cmd_processor_execute_batch(uint16_t cmd, uint16_t statu
     if (offset != length) return data_frame_make(cmd, STATUS_PAR_ERR, 0, NULL);
 
     static uint8_t reply[NETDATA_MAX_DATA_LENGTH];
-    reply[0] = 1;
+    reply[0] = version;
     reply[1] = data[1];
     reply[2] = reply[3] = 0;
     size_t used = 4;
-    offset = 2;
+    offset = records_offset;
+#if defined(PROJECT_CHAMELEON_ULTRA)
+    batch_read_session_t session = {0};
+#endif
     for (uint8_t i = 0; i < data[1]; i++) {
         uint16_t inner_cmd = batch_read_u16(data + offset);
         uint16_t inner_length = batch_read_u16(data + offset + 2);
         const batch_command_info_t *info = batch_command_info(inner_cmd);
         offset += 4;
-        data_frame_tx_t *response = execute_command(inner_cmd, 0, inner_length,
-                                                   inner_length ? data + offset : NULL);
+        data_frame_tx_t *response;
+#if defined(PROJECT_CHAMELEON_ULTRA)
+        if (version == 2 && inner_cmd == DATA_CMD_MF1_READ_ONE_BLOCK) {
+            response = batch_read_session_read(&session, data + offset, data + 3, uid_length);
+        } else {
+            if (version == 2) batch_read_session_cleanup(&session);
+            response = execute_command(inner_cmd, 0, inner_length, inner_length ? data + offset : NULL);
+        }
+#else
+        response = execute_command(inner_cmd, 0, inner_length, inner_length ? data + offset : NULL);
+#endif
         uint16_t response_status = STATUS_PAR_ERR, response_length = 0;
         const uint8_t *response_data = NULL;
         if (response != NULL && response->buffer != NULL &&
@@ -3305,6 +3385,9 @@ static data_frame_tx_t *cmd_processor_execute_batch(uint16_t cmd, uint16_t statu
         if (reply[3]) break;
         offset += inner_length;
     }
+#if defined(PROJECT_CHAMELEON_ULTRA)
+    if (version == 2) batch_read_session_cleanup(&session);
+#endif
     return data_frame_make(cmd, STATUS_SUCCESS, used, reply);
 }
 
