@@ -1051,12 +1051,12 @@ int main(void) {
             blink_usb_led_status();
         }
 
+        // Receive USB frames before dispatch so ready work does not wait across sleep.
+        while (app_usbd_event_queue_process());
         // Data pack process
         data_frame_process();
         // Log print process
         while (NRF_LOG_PROCESS());
-        // USB event process
-        while (app_usbd_event_queue_process());
         // WDT refresh
         bsp_wdt_feed();
         // No task to process, system sleep enter.
