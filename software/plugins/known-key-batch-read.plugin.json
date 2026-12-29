@@ -3,7 +3,7 @@
   "version": 1,
   "id": "30f4ba18-ecb7-4af6-8122-d665880f9677",
   "name": "Known-key Classic 1K Batch Read",
-  "description": "Read Classic 1K using only the already known A/B keys in a complete saved card. Requires reader mode and firmware batch RPC 1043. No key search. Saves a new card only after all 64 blocks and UID validation. GUI Stop leaves the existing reader mode unchanged.",
+  "description": "Read Classic 1K using only the already known A/B keys in a complete saved card. Requires reader mode and firmware batch RPC 1990. No key search. Saves a new card only after all 64 blocks and UID validation. GUI Stop leaves the existing reader mode unchanged.",
   "color": 4280391411,
   "encoding": "json",
   "data": {

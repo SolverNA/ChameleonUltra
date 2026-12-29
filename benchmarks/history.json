@@ -436,6 +436,190 @@
         "Пользователь не может обновить GUI. Выбран совместимый universal batchRPC+Lua для обычныхGET/read с предоставленными ключами; это пакетный режим, не slidingwindow.",
         "V8 оставлена установленной до отдельной сборки и проверки batch-варианта. Другие карты/условияRF и отдельныйB-fallback аппаратно не проверялись."
       ]
+    },
+    {
+      "stage": "V9",
+      "source_commit": "ac7451ec8d3a261a7919acb9725bbac0074d24e9",
+      "firmware_version": "v2.2.0-87-gac7451e",
+      "status": "usb_batch_validated_ble_pending",
+      "date": "2026-12-30",
+      "runs_per_chunk": 1,
+      "usb": {
+        "4": {
+          "single": {
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 64,
+              "wall_seconds": 0.6537842399993679,
+              "rpc_total_seconds": 0.6524097599831293,
+              "min_seconds": 0.010097852002218133,
+              "median_seconds": 0.0102053619993967,
+              "max_seconds": 0.010277139997924678,
+              "request_payload_bytes": 0,
+              "response_payload_bytes": 64,
+              "rpc_count": 64
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 64,
+              "wall_seconds": 1.948896830999729,
+              "rpc_total_seconds": 1.9473578610086406,
+              "min_seconds": 0.030228117997467052,
+              "median_seconds": 0.030415403500228422,
+              "max_seconds": 0.030723223000677535,
+              "request_payload_bytes": 512,
+              "response_payload_bytes": 1024,
+              "rpc_count": 64
+            },
+            "restored": true
+          },
+          "batch": {
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 16,
+              "wall_seconds": 0.163192051997612,
+              "rpc_total_seconds": 0.16252378199715167,
+              "min_seconds": 0.010095272999024019,
+              "median_seconds": 0.010152204500627704,
+              "max_seconds": 0.010262543997669127,
+              "request_payload_bytes": 288,
+              "response_payload_bytes": 512,
+              "rpc_count": 16
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 16,
+              "wall_seconds": 1.7858188909995079,
+              "rpc_total_seconds": 1.785085434003122,
+              "min_seconds": 0.11106704000121681,
+              "median_seconds": 0.11155382700053451,
+              "max_seconds": 0.11209015799977351,
+              "request_payload_bytes": 800,
+              "response_payload_bytes": 1472,
+              "rpc_count": 16
+            },
+            "restored": true
+          }
+        },
+        "32": {
+          "single": {
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 64,
+              "wall_seconds": 0.6526254480013449,
+              "rpc_total_seconds": 0.6513767659889709,
+              "min_seconds": 0.010080302999995183,
+              "median_seconds": 0.01018636699882336,
+              "max_seconds": 0.01027113400050439,
+              "request_payload_bytes": 0,
+              "response_payload_bytes": 64,
+              "rpc_count": 64
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 64,
+              "wall_seconds": 1.9525480449992756,
+              "rpc_total_seconds": 1.9510311020021618,
+              "min_seconds": 0.030233353001676733,
+              "median_seconds": 0.030474935498205014,
+              "max_seconds": 0.030785307997575728,
+              "request_payload_bytes": 512,
+              "response_payload_bytes": 1024,
+              "rpc_count": 64
+            },
+            "restored": true
+          },
+          "batch": {
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 2,
+              "wall_seconds": 0.02060115200220025,
+              "rpc_total_seconds": 0.020398678996571107,
+              "min_seconds": 0.010164481998799602,
+              "median_seconds": 0.010199339498285553,
+              "max_seconds": 0.010234196997771505,
+              "request_payload_bytes": 260,
+              "response_payload_bytes": 456,
+              "rpc_count": 2
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 2,
+              "wall_seconds": 1.7457698969992634,
+              "rpc_total_seconds": 1.7455317200001446,
+              "min_seconds": 0.8722174920003454,
+              "median_seconds": 0.8727658600000723,
+              "max_seconds": 0.8733142279997992,
+              "request_payload_bytes": 772,
+              "response_payload_bytes": 1416,
+              "rpc_count": 2
+            },
+            "restored": true
+          }
+        }
+      },
+      "linux_ble": {
+        "status": "not_measured",
+        "reason": "Local bluetooth.service inactive; starting requires interactive authorization; no firmware BLE performance claim."
+      },
+      "iphone_measurement": "not_measured",
+      "full_dump_bytes": 1024,
+      "full_dump_matches_fresh_baseline": true,
+      "metadata_records_unchanged": 21,
+      "runtime_restored": true,
+      "hardware_extra_checks": {
+        "all_five_gets": "passed",
+        "malformed_batches_rejected": 5,
+        "capability": 1990,
+        "battery1043_absent": true
+      },
+      "package": {
+        "package": "ultra-batch-read-v9-candidate.zip",
+        "package_sha256": "6ddcd38c084cf673bbcbb16a7c3ac5e116de8d14c2ac2cae7c54d71c2689973c",
+        "application_bytes": 305976,
+        "application_sha256": "adf7edaac94c61d956740d908decc343103413922752dc9c52a0eebc93d9c87d",
+        "application_only": true,
+        "build_ok": true,
+        "manifest_verified": true,
+        "forward_dfu_bank_end": "0xbcb38",
+        "rollback_dfu_bank_end": "0xbc8b0",
+        "fds_start": "0xdd000"
+      },
+      "decisions": [
+        "Добавлен bounded batch API1990 (format1,count1..32). Поддержаны пять обычныхGET и чтение2008 с уже предоставленными ключами, без поиска/подбора.",
+        "Вся пачка и максимальный размер ответа проверяются до первого handler. Ответ содержит выполненный префикс; stop1 при первой обычной ошибке,stop2 при невалидном внутреннем ответе. Автоматических повторов firmware нет.",
+        "Переиспользован единый dispatcher со штатными before/handler/afterhooks. Каждый внутренний ответ копируется до повторного использования общего TX-буфера. Дополнительный статический буфер4096B.",
+        "Первоначальный1043 признан несовместимым со штатнымGUI getBatteryChargeEx. До прошивки ID изменён на1990; в закреплённом GUI и текущемupstream он свободен. Первоначальный собранный1043образ не прошивался.",
+        "Python иLua применяют предоставленныйB только к неуспешному блоку; следующие снова используютA, поскольку права соседних блоков могут различаться. Syntheticcase A5fail/B5ok,A6ok/B6fail защищает от sector-wideBcache regression.",
+        "Плагин текущегоGUI использует Lua device.raw, четыреоперации/пачку, savedcard A/B, guardsUID/SAK и сохранение новой записи только после64блоков. Исходная запись не перезаписывается.",
+        "Плагин требует уже включённыйreaderMode и сам его не меняет: GUI Stop завершаетLua безcleanup. Не заявляется восстановление черезfinally послеStop.",
+        "USBchunk4: одиночное1.9489с,пакетное1.7858с;64→16RPC. GETmode0.6538→0.1632с. USBchunk32:1.9525→1.7458с,64→2RPC,GET0.6526→0.0206с.",
+        "Full1024B во всех USBметодах совпал со свежим V8baseline;21запись настроек иruntime сохранены. BLE/iPhone пока не измерены; Linuxрезультаты не подменяют телефонные.",
+        "Первая DFUпопытка завершиласьLIBUSB_NO_DEVICE, без успешной записи. Преждевременный parallelverify создал конкуренцию, точная причина не доказана. Повтор с единственным владельцем USB успешно установилV9.",
+        "Непрерывное slidingwindow не реализовано: выбран пакетныйрежим, совместимый с существующимLua API. Записи/DFU/пределныеответы/неописанные команды не добавлены вMVP."
+      ],
+      "checks": [
+        "Author firmware actual-C focused hostcheck; independently reviewed dispatcher/parser/client.",
+        "Python selfcheck,18Lua synthetic scenarios and JSONcode==Lua passed; rerun focused checks after cmdID fix passed.",
+        "Clean pinned officialDocker APP-only build, manifest/hash/twowayDFUbounds passed.",
+        "Owned device USB single/batch chunks4/32, allGETs, malformedpacket rejections and freshprivatebaseline compare passed."
+      ]
     }
   ],
   "shared_decisions": [
@@ -457,7 +641,7 @@
       "linux_ble_seconds": 9.597264498002914,
       "later_user_reported_seconds": 17
     },
-    "next_phase": "Build/test approved batchRPC+Lua on V8 baseline; same-firmware single/batch GET/read comparison, no key search.",
+    "next_phase": "Start existing host Bluetooth service after local authorization, then same-firmware BLE single/batch comparison; iPhone import/timing of plugin. No further firmware optimization before measuring V9.",
     "fractional_auth_timeout": {
       "status": "deferred",
       "candidate_ms": 2.5,
@@ -674,8 +858,8 @@
       "result_stage": "V8"
     },
     "batch_rpc": {
-      "status": "approved_implementation_in_progress",
-      "command": 1043,
+      "status": "usb_validated_ble_pending",
+      "command": 1990,
       "request": "u8 version1,count1..32; repeatedBEu16 cmd,len,payload",
       "response": "outerSUCCESS;u8 version1,requested,executed,stop; executed*(BEu16cmd,status,len,data)",
       "stop_reasons": {
@@ -692,8 +876,11 @@
         2008
       ],
       "bounds": "Fullpreflight before firsthandler;request/response≤4096. Only bounded ordinary GET/read in MVP; shared normalbefore/afterhooks.",
-      "client": "Lua currentGUI,4readoperations/payload~60Bwire; saved knownA/B only, complete64block newcardrecord. RequiresalreadyreaderMode and never changesmode, so StopLua cannot leave changedmode.",
-      "timing": "Notmeasuredyet;V8 singlebaseline separate."
+      "client": "CurrentGUI Lua device.raw;default4 blocks, saved knownA/B, per-block knownB fallback, requiresreaderMode withoutmodechanges, savescompletecardnewUUID.",
+      "timing": "Notmeasuredyet;V8 singlebaseline separate.",
+      "result_stage": "V9",
+      "initial_command_rejected": 1043,
+      "command_change_reason": "1043 is getBatteryChargeEx in stock GUI; never flashed batch1043."
     }
   },
   "later_user_report": {
