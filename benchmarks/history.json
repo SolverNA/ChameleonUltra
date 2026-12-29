@@ -770,7 +770,7 @@
       "linux_ble_seconds": 9.597264498002914,
       "later_user_reported_seconds": 17
     },
-    "next_phase": "User imports published Lua plugin into unchanged iPhone GUI and times known-key data read; no more firmware changes before phone result. Other cards/access conditions remain untested.",
+    "next_phase": "Discuss and agree opt-in sector-session read contract and validation scope; USB scheduling candidate committed but unbuilt/unflashed. V9 remains installed.",
     "fractional_auth_timeout": {
       "status": "deferred",
       "candidate_ms": 2.5,
@@ -1010,6 +1010,67 @@
       "result_stage": "V9",
       "initial_command_rejected": 1043,
       "command_change_reason": "1043 is getBatteryChargeEx in stock GUI; never flashed batch1043."
+    },
+    "remaining_optimizations": {
+      "status": "read_only_audit_completed_one_usb_candidate_committed",
+      "date": "2026-12-30",
+      "scope": "Ordinary reading with already supplied credentials and general transport; no key-search optimization.",
+      "usb_dispatch": {
+        "status": "committed_not_built_not_flashed",
+        "source_commit": "edc75dcb70a5f284afe04b9bda1f98eb01185531",
+        "change": "Process USB events before data_frame_process so a frame received in USB callback is dispatched before idle sleep.",
+        "effect": "Not measured. No new protocol or RF changes.",
+        "checks": "Small reversible scheduling change: tests/build not run; focused build/hardware validation proposed with next agreed artifact."
+      },
+      "ranked_candidates": [
+        {
+          "candidate": "Opt-in same-sector successful read session",
+          "nominal_fixed_wait_saving_seconds_1k": 0.864,
+          "additional_saving": "48 fewer full scans/authentications for four reads per sector, unmeasured.",
+          "boundaries": "Expected UID in new opt-in request; same 1K sector/key/type only; CRC every READ; invalidate/cleanup on error/sector/key/end; preserve version1 and legacy2008 cold path.",
+          "status": "Architecture and checks require user choice before implementation."
+        },
+        {
+          "candidate": "Bounded reader reset readiness instead of fixed10ms",
+          "nominal_max_saving_seconds_64_cold_reads": 0.64,
+          "status": "Unimplemented, requires chip readiness calibration; overlaps session-reuse saving, do not add models."
+        },
+        {
+          "candidate": "Larger phone batch",
+          "measured_pc_ble_4_to_32_saving_seconds": 0.5388524379995943,
+          "request_frame_bytes": {
+            "4": 60,
+            "14": 180,
+            "16": 204,
+            "32": 396
+          },
+          "constraint": "Current GUI normal BLE writes use one write-with-response with no app fragmentation; Lua API exposes no MTU. iPhone MTU unknown, so keep default4 pending phone measurement."
+        },
+        {
+          "candidate": "Preferred BLE15..15 versus15..30",
+          "status": "Unimplemented experiment; central may choose30/reject; preserve established connection on rejection; potential latency/battery tradeoff not measured."
+        },
+        {
+          "candidate": "HVN notification queue1 to3/4",
+          "status": "Unimplemented. Possible benefit for multipart replies; RAM accounting/build needed; four-read reply102B already one notification at sufficient MTU."
+        },
+        {
+          "candidate": "Python event completion instead of10ms polling",
+          "status": "Unimplemented. PC-only; does not speed iPhone GUI. Potential response-wait rounding improvement must be measured independently."
+        }
+      ],
+      "rejected_assumptions": [
+        "Successful read does not wait a fixed25ms: returns on IRQ;25ms is a timeout ceiling.",
+        "CRC already defaults to CPU lookup implementation; do not claim new hardware CRC speedup.",
+        "MTU247/DLE251 are already configured/negotiated by SDK; not a new optimization."
+      ],
+      "references": [
+        "https://www.nxp.com/docs/en/data-sheet/MF1S50YYX_V1.pdf",
+        "https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf",
+        "https://developer.apple.com/library/archive/qa/qa1931/index.html",
+        "https://github.com/GameTec-live/ChameleonUltraGUI/blob/dd332ff77788f2e54205ddf0752444cd6fe2ef81/chameleonultragui/lib/connector/serial_ble.dart"
+      ],
+      "next_decision": "Confirm opt-in expected-UID sector-session mode and focused host/build/fresh-baseline USB+BLE validation before changing RF semantics."
     }
   },
   "later_user_report": {

@@ -146,3 +146,7 @@ Stop в GUI немедленно завершает Lua без возможно�
 Дробный auth timeout 2.5 мс отложен; upstream PR отдельно после проверки совместимости.
 
 Готовый [пакет V9 и Lua-плагин](https://github.com/SolverNA/ChameleonUltra/releases/tag/reader-v9) — экспериментальный релиз; предыдущая V8 сохранена для отката.
+
+Кандидат в `perf/usb-dispatch-order`: USB-события обрабатываются перед dispatch и сном;
+ещё не собран и не прошит. Остальные резервы и границы RF-сессии описаны в
+`benchmarks/history.json` → `pending.remaining_optimizations`; секторный режим пока не реализован.
