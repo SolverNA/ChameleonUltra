@@ -749,6 +749,421 @@
         "LinuxBLE same-firmware single/batch chunks4/32, all normalized1024B matches fresh baseline, mode/slot restored; large batch request/response fragmentation exercised by serial bridge."
       ],
       "full_dump_matches_fresh_baseline_usb_and_ble": true
+    },
+    {
+      "stage": "V10",
+      "source_commit": "edc75dcb70a5f284afe04b9bda1f98eb01185531",
+      "firmware_version": "v2.2.0-90-gedc75dc",
+      "status": "usb_dispatch_checked_no_measured_speed_gain",
+      "date": "2026-12-30",
+      "usb": {
+        "protocol": 1,
+        "chunk_size": 4,
+        "firmware": "v2.2.0-90-gedc75dc",
+        "equal": true,
+        "single": {
+          "get_device_mode": {
+            "inner_failures": 0,
+            "fallback_b": 0,
+            "operations": 64,
+            "calls": 64,
+            "wall_seconds": 0.649901068998588,
+            "rpc_total_seconds": 0.6485093049996067,
+            "min_seconds": 0.010066688002552837,
+            "median_seconds": 0.010112545498486725,
+            "max_seconds": 0.010229092000372475,
+            "request_payload_bytes": 0,
+            "response_payload_bytes": 64,
+            "rpc_count": 64
+          },
+          "dump": {
+            "inner_failures": 0,
+            "fallback_b": 0,
+            "blocks": 64,
+            "calls": 64,
+            "wall_seconds": 1.9424664700018184,
+            "rpc_total_seconds": 1.9405652150016977,
+            "min_seconds": 0.03021382700171671,
+            "median_seconds": 0.03028813099990657,
+            "max_seconds": 0.030700292001711205,
+            "request_payload_bytes": 512,
+            "response_payload_bytes": 1024,
+            "rpc_count": 64
+          },
+          "restored": true
+        },
+        "batch": {
+          "get_device_mode": {
+            "inner_failures": 0,
+            "fallback_b": 0,
+            "operations": 64,
+            "calls": 16,
+            "wall_seconds": 0.1626567300008901,
+            "rpc_total_seconds": 0.1618755359959323,
+            "min_seconds": 0.010096563997649355,
+            "median_seconds": 0.010113193500728812,
+            "max_seconds": 0.01014662300076452,
+            "request_payload_bytes": 288,
+            "response_payload_bytes": 512,
+            "rpc_count": 16
+          },
+          "dump": {
+            "inner_failures": 0,
+            "fallback_b": 0,
+            "blocks": 64,
+            "calls": 16,
+            "wall_seconds": 1.7818367319996469,
+            "rpc_total_seconds": 1.780962257002102,
+            "min_seconds": 0.11089567599992733,
+            "median_seconds": 0.11133054099991568,
+            "max_seconds": 0.11175365300005069,
+            "request_payload_bytes": 800,
+            "response_payload_bytes": 1472,
+            "rpc_count": 16
+          },
+          "restored": true
+        }
+      },
+      "metadata_records_unchanged": 21,
+      "full_dump_matches_fresh_baseline": true,
+      "runtime_restored": true,
+      "build": {
+        "package": "ultra-usb-dispatch-v10.zip",
+        "package_sha256": "0a8a4dbc6a0205a7fd99ab92b401db19ace08526060a10ec14115603984b47a5",
+        "application_bytes": 305976,
+        "application_sha256": "f490300a60bf9f0b24141f752b2f5253d90ae26658c2115117ed7904a07d8635",
+        "application_only": true,
+        "build_ok": true,
+        "manifest_verified": true,
+        "forward_dfu_bank_end": "0xbcb38",
+        "rollback_dfu_bank_end": "0xbcb38",
+        "fds_start": "0xdd000"
+      },
+      "decisions": [
+        "USB events are processed before dispatch and idle sleep so a completed frame is not deliberately deferred across sleep.",
+        "USBbatch4 1.78184s vsV9 1.78582s overlaps normal timing variation; no speedup claimed.",
+        "No RF/protocol/timeout changes. Fresh1024B and21metadata records matched. Separate BLE measurement was not performed."
+      ]
+    },
+    {
+      "stage": "V11",
+      "source_commit": "c8dfc6b51ade522d8652c86e97a9d8d01921ded8",
+      "firmware_version": "v2.2.0-92-gc8dfc6b",
+      "status": "sector_sessions_usb_and_ble_validated",
+      "date": "2026-12-30",
+      "runs_per_mode": 1,
+      "results": {
+        "usb_format1_chunk4": {
+          "protocol": 1,
+          "chunk_size": 4,
+          "firmware": "v2.2.0-92-gc8dfc6b",
+          "equal": true,
+          "single": {
+            "firmware": "v2.2.0-92-gc8dfc6b",
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 64,
+              "wall_seconds": 0.6507968189980602,
+              "rpc_total_seconds": 0.6490647969039856,
+              "min_seconds": 0.010102662999997847,
+              "median_seconds": 0.010125999491719995,
+              "max_seconds": 0.010270254002534784,
+              "request_payload_bytes": 0,
+              "response_payload_bytes": 64,
+              "rpc_count": 64
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 64,
+              "wall_seconds": 1.9510598329943605,
+              "rpc_total_seconds": 1.9495213399786735,
+              "min_seconds": 0.030216582992579788,
+              "median_seconds": 0.030467522010440007,
+              "max_seconds": 0.030750676000025123,
+              "request_payload_bytes": 512,
+              "response_payload_bytes": 1024,
+              "rpc_count": 64
+            },
+            "restored": true
+          },
+          "batch": {
+            "firmware": "v2.2.0-92-gc8dfc6b",
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 16,
+              "wall_seconds": 0.16290101000049617,
+              "rpc_total_seconds": 0.16221100599796046,
+              "min_seconds": 0.01005520198668819,
+              "median_seconds": 0.01013468750170432,
+              "max_seconds": 0.010235050998744555,
+              "request_payload_bytes": 288,
+              "response_payload_bytes": 512,
+              "rpc_count": 16
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 16,
+              "wall_seconds": 1.785643199007609,
+              "rpc_total_seconds": 1.7848422600072809,
+              "min_seconds": 0.11100422900926787,
+              "median_seconds": 0.1115617339964956,
+              "max_seconds": 0.11212120999698527,
+              "request_payload_bytes": 800,
+              "response_payload_bytes": 1472,
+              "rpc_count": 16
+            },
+            "restored": true
+          }
+        },
+        "usb_format2_chunk4": {
+          "protocol": 2,
+          "chunk_size": 4,
+          "firmware": "v2.2.0-92-gc8dfc6b",
+          "equal": true,
+          "single": {
+            "firmware": "v2.2.0-92-gc8dfc6b",
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 64,
+              "wall_seconds": 0.6536096550116781,
+              "rpc_total_seconds": 0.6518826429819455,
+              "min_seconds": 0.010096776997670531,
+              "median_seconds": 0.01017533850244945,
+              "max_seconds": 0.010297686996636912,
+              "request_payload_bytes": 0,
+              "response_payload_bytes": 64,
+              "rpc_count": 64
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 64,
+              "wall_seconds": 1.9527728050015867,
+              "rpc_total_seconds": 1.9512155010015704,
+              "min_seconds": 0.03023548399505671,
+              "median_seconds": 0.030505674505548086,
+              "max_seconds": 0.030683579010656103,
+              "request_payload_bytes": 512,
+              "response_payload_bytes": 1024,
+              "rpc_count": 64
+            },
+            "restored": true
+          },
+          "batch": {
+            "firmware": "v2.2.0-92-gc8dfc6b",
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 16,
+              "wall_seconds": 0.16403752799669746,
+              "rpc_total_seconds": 0.16329842802952044,
+              "min_seconds": 0.010099266000906937,
+              "median_seconds": 0.010227860002487432,
+              "max_seconds": 0.01028561701241415,
+              "request_payload_bytes": 416,
+              "response_payload_bytes": 512,
+              "rpc_count": 16
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 16,
+              "wall_seconds": 0.6513311750022694,
+              "rpc_total_seconds": 0.6505133350146934,
+              "min_seconds": 0.04040594999969471,
+              "median_seconds": 0.04068368599837413,
+              "max_seconds": 0.040882989997044206,
+              "request_payload_bytes": 928,
+              "response_payload_bytes": 1472,
+              "rpc_count": 16
+            },
+            "restored": true
+          }
+        },
+        "linux_ble_format2_chunk4": {
+          "protocol": 2,
+          "chunk_size": 4,
+          "firmware": "v2.2.0-92-gc8dfc6b",
+          "equal": true,
+          "single": {
+            "firmware": "v2.2.0-92-gc8dfc6b",
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 64,
+              "wall_seconds": 3.8294587200070964,
+              "rpc_total_seconds": 3.828038985899184,
+              "min_seconds": 0.05037913999694865,
+              "median_seconds": 0.060915829497389495,
+              "max_seconds": 0.07118065300164744,
+              "request_payload_bytes": 0,
+              "response_payload_bytes": 64,
+              "rpc_count": 64
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 64,
+              "wall_seconds": 3.908660601999145,
+              "rpc_total_seconds": 3.907004087959649,
+              "min_seconds": 0.050542550001409836,
+              "median_seconds": 0.06085655099741416,
+              "max_seconds": 0.09127212400198914,
+              "request_payload_bytes": 512,
+              "response_payload_bytes": 1024,
+              "rpc_count": 64
+            },
+            "restored": true
+          },
+          "batch": {
+            "firmware": "v2.2.0-92-gc8dfc6b",
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 16,
+              "wall_seconds": 0.9846245259977877,
+              "rpc_total_seconds": 0.983838899017428,
+              "min_seconds": 0.05071197899815161,
+              "median_seconds": 0.060817555502580944,
+              "max_seconds": 0.09096688199497294,
+              "request_payload_bytes": 416,
+              "response_payload_bytes": 512,
+              "rpc_count": 16
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 16,
+              "wall_seconds": 1.4409593630116433,
+              "rpc_total_seconds": 1.4401126580196433,
+              "min_seconds": 0.08111246400221717,
+              "median_seconds": 0.0911958325013984,
+              "max_seconds": 0.10098392500367481,
+              "request_payload_bytes": 928,
+              "response_payload_bytes": 1472,
+              "rpc_count": 16
+            },
+            "restored": true
+          }
+        },
+        "linux_ble_format2_chunk32": {
+          "protocol": 2,
+          "chunk_size": 32,
+          "firmware": "v2.2.0-92-gc8dfc6b",
+          "equal": true,
+          "single": {
+            "firmware": "v2.2.0-92-gc8dfc6b",
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 64,
+              "wall_seconds": 3.870676666003419,
+              "rpc_total_seconds": 3.8692691630567424,
+              "min_seconds": 0.05037044399068691,
+              "median_seconds": 0.06086044400581159,
+              "max_seconds": 0.09129200100142043,
+              "request_payload_bytes": 0,
+              "response_payload_bytes": 64,
+              "rpc_count": 64
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 64,
+              "wall_seconds": 3.8669460829987656,
+              "rpc_total_seconds": 3.86535875001573,
+              "min_seconds": 0.05051764201198239,
+              "median_seconds": 0.06106779099354753,
+              "max_seconds": 0.09160694300953764,
+              "request_payload_bytes": 512,
+              "response_payload_bytes": 1024,
+              "rpc_count": 64
+            },
+            "restored": true
+          },
+          "batch": {
+            "firmware": "v2.2.0-92-gc8dfc6b",
+            "get_device_mode": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "operations": 64,
+              "calls": 2,
+              "wall_seconds": 0.12259358100709505,
+              "rpc_total_seconds": 0.12246337199758273,
+              "min_seconds": 0.06120501199620776,
+              "median_seconds": 0.06123168599879136,
+              "max_seconds": 0.06125836000137497,
+              "request_payload_bytes": 276,
+              "response_payload_bytes": 456,
+              "rpc_count": 2
+            },
+            "dump": {
+              "inner_failures": 0,
+              "fallback_b": 0,
+              "blocks": 64,
+              "calls": 2,
+              "wall_seconds": 0.6880465170106618,
+              "rpc_total_seconds": 0.6878713020123541,
+              "min_seconds": 0.333062019009958,
+              "median_seconds": 0.34393565100617707,
+              "max_seconds": 0.3548092830023961,
+              "request_payload_bytes": 788,
+              "response_payload_bytes": 1416,
+              "rpc_count": 2
+            },
+            "restored": true
+          }
+        }
+      },
+      "full_dump_matches_fresh_baseline_usb_and_ble": true,
+      "metadata_records_unchanged": 21,
+      "runtime_restored": true,
+      "error_checks": {
+        "v2_wrong_uid_rejected": true,
+        "valid_read_after_uid_error": true,
+        "malformed_v2_rejected": 3,
+        "runtime_restored": true
+      },
+      "build": {
+        "package": "ultra-sector-session-v11.zip",
+        "package_sha256": "e33dd0d88e506341beb8ba943ba762fac8cc532c955d5aec7e3c96dd1d6c9b53",
+        "application_bytes": 306616,
+        "application_sha256": "bb01edb9e9fa18a73a67a01e3fff1deadd17666869ddaca7fbc554ee95690505",
+        "application_only": true,
+        "build_ok": true,
+        "manifest_verified": true,
+        "forward_dfu_bank_end": "0xbcdb8",
+        "rollback_dfu_bank_end": "0xbcb38",
+        "fds_start": "0xdd000"
+      },
+      "decisions": [
+        "CMD1990 format2 opt-in request: version,count,UIDlength4/7/10,expectedUID, then ordinary operation records. Reply retains version,requested,executed,stop and inner records. Version1 and legacy2008 preserve cold hooks.",
+        "Reuse only consecutive successful 1Ksector/key/type reads. Each cold start scans locally and validates expected UID+SAK08 before supplied-key authentication/read. Every block retains normal CRC validation.",
+        "Clear Crypto1, field and volatile-zero copied session state at sector/key/type/GET/end/error boundaries; no new authentication/read retries and no state across RPCs. Existing scan_auto retains its legacy scanning behavior.",
+        "USB on sameFW: format1batch4 1.78564s,format2batch4 0.651331s. LinuxBLE format2batch4 1.440959s;chunk32 0.688047s. These are one-card one-run PC measurements, not iPhone results.",
+        "WrongUID rejected with stop1 before read, correct read succeeds afterwards, three malformed format2 packets rejected, mode/slot restored. Test helper initially assumed readerMode true; corrected to switch temporarily and restore original mode.",
+        "Actual-C host tests Ultra/Lite/longgit, read-reset tests, Python selfcheck and22Lua scenarios passed; independent RF and client review found no blockers.",
+        "Current Lua source requires format2 and probes it with GET before scan/read. PublishedV9 plugin remains format1; phone testing of the new plugin remains pending."
+      ]
     }
   ],
   "shared_decisions": [
@@ -770,7 +1185,7 @@
       "linux_ble_seconds": 9.597264498002914,
       "later_user_reported_seconds": 17
     },
-    "next_phase": "Discuss and agree opt-in sector-session read contract and validation scope; USB scheduling candidate committed but unbuilt/unflashed. V9 remains installed.",
+    "next_phase": "V12 hardware verification and link telemetry, then nonblocking battery responsiveness. User will compact after this checkpoint; V11 remains installed, no active hardware sessions.",
     "fractional_auth_timeout": {
       "status": "deferred",
       "candidate_ms": 2.5,
@@ -1012,11 +1427,11 @@
       "command_change_reason": "1043 is getBatteryChargeEx in stock GUI; never flashed batch1043."
     },
     "remaining_optimizations": {
-      "status": "read_only_audit_completed_one_usb_candidate_committed",
+      "status": "approved_and_in_progress",
       "date": "2026-12-30",
       "scope": "Ordinary reading with already supplied credentials and general transport; no key-search optimization.",
       "usb_dispatch": {
-        "status": "committed_not_built_not_flashed",
+        "status": "V10_built_flashed_usb_checked_no_speed_gain_claim",
         "source_commit": "edc75dcb70a5f284afe04b9bda1f98eb01185531",
         "change": "Process USB events before data_frame_process so a frame received in USB callback is dispatched before idle sleep.",
         "effect": "Not measured. No new protocol or RF changes.",
@@ -1070,7 +1485,40 @@
         "https://developer.apple.com/library/archive/qa/qa1931/index.html",
         "https://github.com/GameTec-live/ChameleonUltraGUI/blob/dd332ff77788f2e54205ddf0752444cd6fe2ef81/chameleonultragui/lib/connector/serial_ble.dart"
       ],
-      "next_decision": "Confirm opt-in expected-UID sector-session mode and focused host/build/fresh-baseline USB+BLE validation before changing RF semantics."
+      "next_decision": "User explicitly authorized architecture, build, flash and hardware measurements; no further approval pending in the agreed ordinary-read/transport scope."
+    },
+    "link_tuning": {
+      "status": "V12_built_not_flashed",
+      "source_commit": "be0890d025065a688866213fd4ea57a34a236828",
+      "firmware_version": "v2.2.0-98-gbe0890d",
+      "build": {
+        "package": "ultra-link-tuning-v12.zip",
+        "package_sha256": "62c37ad9655fbc5b8a0ecee9373845a74147ab838031896c228ea1b38a05deb7",
+        "application_bytes": 307256,
+        "application_sha256": "3ae69fcaa6e9e2b0af1d2d4228a5928c19bb975fa62455ec18ac16ecaafc8373",
+        "application_only": true,
+        "build_ok": true,
+        "manifest_verified": true,
+        "forward_dfu_bank_end": "0xbd038",
+        "rollback_dfu_bank_end": "0xbddb8",
+        "fds_start": "0xdd000"
+      },
+      "changes": [
+        "PreferredCI15..15; central may still choose30/reject, established connection retained.",
+        "HVN queue4; reserve additional1KiB SoftDevice RAM, applicationRAM origin0x20002ee8/end0x20038000, NOINIT unchanged; enable on device must confirm RAM requirement.",
+        "GET1991 read-only atomic12BEu32/48B schema1: schema,connected,ci_units1.25ms,latency,supervision_units10ms,MTU,TXoctets,RXoctets,TXphy,RXphy,notification_success,notification_resources. Counters mean stack acceptance/individualretryreturns, not deliveredairpackets.",
+        "NUS terminalINVALID_STATE/NOT_FOUND returns instead of retrying forever. BUSY/RESOURCES retain retry behavior for now.",
+        "Reset actual NUS payload limit20 onconnect/disconnect; old MTU244 limit must not leak into next connection."
+      ],
+      "checks": "Focused actual-C SDK event/config/snapshot/wire/retry/reconnect tests passed; independent review ready. Hardware/negotiatedparams pending.",
+      "next": "Capture fresh V11 baseline, flash V12 exclusively, verify boot/RAM/GET1991 then USB/BLE format1/2 reads and actual negotiated link parameters."
+    },
+    "battery_display": {
+      "status": "implementation_in_separate_worktree_uncommitted",
+      "branch": "perf/battery-display",
+      "scope": "Nonblocking RTC-driven battery display; separate ADCready flag so0% is valid; phase/hold ownership; cancel at lifecycle boundaries; preserve lowbattery policy.",
+      "field_priority": "Field generator/rainbow has priority; battery display will not start while field generator active.",
+      "next": "Finish focused tests and commit, independent review, integrate after V12 hardware validation. No battery candidate flashed yet."
     }
   },
   "later_user_report": {
