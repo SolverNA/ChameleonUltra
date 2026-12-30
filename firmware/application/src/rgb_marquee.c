@@ -4,6 +4,7 @@
 #include "bsp_delay.h"
 #include "rgb_marquee.h"
 #include "bsp_time.h"
+#include "app_timer.h"
 
 
 #define NRF_LOG_MODULE_NAME rgb
@@ -43,6 +44,7 @@ void rgb_marquee_init(void) {
 }
 
 void rgb_marquee_stop(void) {
+    rgb_marquee_battery_cancel();
     nrfx_pwm_stop(&pwm0_ins, true);
     nrfx_pwm_uninit(&pwm0_ins);//turn off pwm output
     rgb_marquee_usb_idle_step = 0;
@@ -51,8 +53,78 @@ void rgb_marquee_stop(void) {
 
 // reset RGB state machines to force a refresh of the LED color
 void rgb_marquee_reset(void) {
+    rgb_marquee_battery_cancel();
     rgb_marquee_usb_idle_step = 0;
     rgb_marquee_usb_open_step = 0;
+}
+
+// Main-loop owned; cancellation relinquishes LEDs without painting over their next owner.
+static struct {
+    enum { BATTERY_OFF, BATTERY_WAIT_OFF, BATTERY_WAIT_RED, BATTERY_FILL, BATTERY_HOLD } phase;
+    uint32_t changed_at;
+    uint8_t next_led;
+    uint8_t led_count;
+} m_battery_display;
+
+bool rgb_marquee_battery_is_active(void) {
+    return m_battery_display.phase != BATTERY_OFF;
+}
+
+void rgb_marquee_battery_cancel(void) {
+    m_battery_display.phase = BATTERY_OFF;
+}
+
+static void battery_clear_leds(void) {
+    uint32_t *pins = hw_get_led_array();
+    for (uint8_t i = 0; i < RGB_LIST_NUM; i++) nrf_gpio_pin_clear(pins[i]);
+}
+
+static void battery_begin_fill(uint32_t now, uint8_t percentage) {
+    battery_clear_leds();
+    set_slot_light_color(RGB_CYAN);
+    uint16_t count = (percentage * 2U) / 25U + 1U;
+    m_battery_display.led_count = count > RGB_LIST_NUM ? RGB_LIST_NUM : count;
+    nrf_gpio_pin_set(hw_get_led_array()[0]);
+    m_battery_display.next_led = 1;
+    m_battery_display.changed_at = now;
+    m_battery_display.phase = BATTERY_FILL;
+}
+
+void rgb_marquee_battery_start(uint32_t now, bool ready, uint8_t percentage) {
+    rgb_marquee_stop();
+    battery_clear_leds();
+    m_battery_display.changed_at = now;
+    m_battery_display.phase = BATTERY_WAIT_OFF;
+    if (ready) battery_begin_fill(now, percentage);
+}
+
+void rgb_marquee_battery_process(uint32_t now, bool ready, uint8_t percentage) {
+    uint32_t elapsed = app_timer_cnt_diff_compute(now, m_battery_display.changed_at);
+    switch (m_battery_display.phase) {
+        case BATTERY_WAIT_OFF:
+            if (elapsed < APP_TIMER_TICKS(100)) return;
+            set_slot_light_color(RGB_RED);
+            for (uint8_t i = 0; i < RGB_LIST_NUM; i++) nrf_gpio_pin_set(hw_get_led_array()[i]);
+            m_battery_display.phase = BATTERY_WAIT_RED;
+            break;
+        case BATTERY_WAIT_RED:
+            if (elapsed < APP_TIMER_TICKS(100)) return;
+            if (ready) battery_begin_fill(now, percentage);
+            else {
+                battery_clear_leds();
+                m_battery_display.phase = BATTERY_WAIT_OFF;
+            }
+            break;
+        case BATTERY_FILL:
+            if (elapsed < APP_TIMER_TICKS(50)) return;
+            if (m_battery_display.next_led < m_battery_display.led_count) {
+                nrf_gpio_pin_set(hw_get_led_array()[m_battery_display.next_led++]);
+            } else m_battery_display.phase = BATTERY_HOLD;
+            break;
+        default:
+            return;
+    }
+    m_battery_display.changed_at = now;
 }
 
 // Brightness to PWM value

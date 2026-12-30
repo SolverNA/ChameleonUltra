@@ -89,7 +89,12 @@ NRF_BLE_QWR_DEF(m_qwr);                                                         
 BLE_ADVERTISING_DEF(m_advertising);                                                 /**< Advertising module instance. */
 
 uint16_t          batt_lvl_in_milli_volts = 0;
-uint8_t           percentage_batt_lvl = 0;
+volatile uint8_t  percentage_batt_lvl = 0;
+static volatile bool m_battery_level_ready = false;
+
+bool battery_level_is_ready(void) {
+    return m_battery_level_ready;
+}
 static nrf_saadc_value_t adc_buf[ADC_BUF_COUNT][ADC_BUF_SIZE];
 static uint16_t   m_conn_handle          = BLE_CONN_HANDLE_INVALID;                 /**< Handle of the current connection. */
 static uint16_t   m_ble_nus_max_data_len = BLE_GATT_ATT_MTU_DEFAULT - 3;            /**< Maximum length of data (in bytes) that can be transmitted to the peer by the Nordic UART service module. */
@@ -732,6 +737,7 @@ static void battery_level_meas_timeout_handler(void *p_context) {
 
     batt_lvl_in_milli_volts = ADC_RESULT_IN_MILLI_VOLTS(adc_result) + 100;
     percentage_batt_lvl = BATVOL2PERCENT(batt_lvl_in_milli_volts);
+    m_battery_level_ready = true;
 
     // if battery service is notification enable, we can send msg to device.
     err_code = ble_bas_battery_level_update(&m_bas, percentage_batt_lvl, BLE_CONN_HANDLE_ALL);

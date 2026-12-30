@@ -286,6 +286,7 @@ static void button_init(void) {
 /**@brief The implementation function to enter deep hibernation
  */
 static void system_off_enter(void) {
+    rgb_marquee_battery_cancel();
     ret_code_t ret;
     m_system_off_processing = true;
     // Save tag data
@@ -596,33 +597,10 @@ static void cycle_slot(bool dec) {
 }
 
 static void show_battery(void) {
-    rgb_marquee_stop();
-    uint32_t *led_pins = hw_get_led_array();
-    // if still in the first 4s after boot, blink red while waiting for battery info
-    while (percentage_batt_lvl == 0) {
-        for (int i = 0; i < RGB_LIST_NUM; i++) {
-            nrf_gpio_pin_clear(led_pins[i]);
-        }
-        bsp_delay_ms(100);
-        set_slot_light_color(RGB_RED);
-        for (int i = 0; i < RGB_LIST_NUM; i++) {
-            nrf_gpio_pin_set(led_pins[i]);
-        }
-        bsp_delay_ms(100);
+    if (!m_is_field_on) {
+        bool ready = battery_level_is_ready();
+        rgb_marquee_battery_start(app_timer_cnt_get(), ready, percentage_batt_lvl);
     }
-    // ok we have data, show level with cyan LEDs
-    for (int i = 0; i < RGB_LIST_NUM; i++) {
-        nrf_gpio_pin_clear(led_pins[i]);
-    }
-    set_slot_light_color(RGB_CYAN);
-    uint8_t nleds = (percentage_batt_lvl * 2) / 25; // 0->7 (8 for 100% but this is ignored)
-    for (int i = 0; i < RGB_LIST_NUM; i++) {
-        if (i <= nleds) {
-            nrf_gpio_pin_set(led_pins[i]);
-            bsp_delay_ms(50);
-        }
-    }
-    // nothing special to finish, we wait for sleep or slot change
 }
 
 #if defined(PROJECT_CHAMELEON_ULTRA)
@@ -837,6 +815,7 @@ static void btn_fn_copy_ic_uid(void) {
 /**@brief Execute the corresponding logic based on the functional settings of the buttons.
  */
 static void run_button_function_by_settings(settings_button_function_t sbf) {
+    cancel_battery_display();
     switch (sbf) {
         case SettingsButtonCycleSlot:
             cycle_slot(false);
@@ -951,6 +930,10 @@ static void blink_usb_led_status(void) {
     uint8_t color = get_color_by_slot(slot);
     uint8_t dir = slot > 3 ? 1 : 0;
     static bool is_working = false;
+    if (rgb_marquee_battery_is_active()) {
+        is_working = false; // Battery start already stopped PWM; do not restore the slot over it.
+        return;
+    }
     if (nrfx_power_usbstatus_get() == NRFX_POWER_USB_STATE_DISCONNECTED) {
         if (is_working) {
             rgb_marquee_stop();
@@ -1040,6 +1023,8 @@ int main(void) {
         lesc_event_process();
         // Button event process
         button_press_process();
+        bool battery_ready = battery_level_is_ready();
+        rgb_marquee_battery_process(app_timer_cnt_get(), battery_ready, percentage_batt_lvl);
 
 #if defined(PROJECT_CHAMELEON_ULTRA)
         // Field generator rainbow animation

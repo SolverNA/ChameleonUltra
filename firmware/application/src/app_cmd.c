@@ -2050,6 +2050,7 @@ static data_frame_tx_t *cmd_processor_delete_all_ble_bonds(uint16_t cmd, uint16_
  * we must to wait some time, to init picc(power).
  */
 static data_frame_tx_t *before_reader_run(uint16_t cmd, uint16_t status, uint16_t length, uint8_t *data) {
+    cancel_battery_display();
     device_mode_t mode = get_device_mode();
     if (mode != DEVICE_MODE_READER) {
         return data_frame_make(cmd, STATUS_DEVICE_MODE_ERROR, 0, NULL);

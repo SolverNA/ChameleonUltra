@@ -12,6 +12,7 @@ extern bool m_is_field_on;
  * @brief Function for enter tag reader mode
  */
 void reader_mode_enter(void) {
+    cancel_battery_display();
 // only chameleon ultra has reader mode support.
 #if defined(PROJECT_CHAMELEON_ULTRA)
     if (rfid_state != DEVICE_MODE_READER) {
@@ -38,6 +39,7 @@ void reader_mode_enter(void) {
  * @brief Function for enter tag emulation mode
  */
 void tag_mode_enter(void) {
+    cancel_battery_display();
     if (rfid_state != DEVICE_MODE_TAG) {
         rfid_state = DEVICE_MODE_TAG;
 
@@ -88,10 +90,20 @@ void light_up_by_slot(void) {
     }
 }
 
+// Restore the base indicator before a new action takes over; cancel itself never draws.
+void cancel_battery_display(void) {
+    if (rgb_marquee_battery_is_active()) {
+        rgb_marquee_battery_cancel();
+        set_slot_light_color(get_color_by_slot(tag_emulation_get_slot()));
+        light_up_by_slot();
+    }
+}
+
 /**
  * @brief Apply visual and state changes after switching slot
  */
 void apply_slot_change(uint8_t slot_now, uint8_t slot_new) {
+    cancel_battery_display();
     uint8_t color_now = get_color_by_slot(slot_now);
     uint8_t color_new = get_color_by_slot(slot_new);
     rgb_marquee_slot_switch(slot_now, color_now, slot_new, color_new);

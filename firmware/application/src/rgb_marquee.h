@@ -2,12 +2,17 @@
 #define RGB_MARQUEE_H
 
 #include <stdint.h>
+#include <stdbool.h>
 #include "nrf_drv_pwm.h"
 
 
 void rgb_marquee_init(void);
 void rgb_marquee_stop(void);
 void rgb_marquee_reset(void);
+void rgb_marquee_battery_start(uint32_t now, bool ready, uint8_t percentage);
+void rgb_marquee_battery_process(uint32_t now, bool ready, uint8_t percentage);
+void rgb_marquee_battery_cancel(void);
+bool rgb_marquee_battery_is_active(void);
 bool rgb_marquee_is_enabled(void);
 void rgb_marquee_usb_open_sweep(uint8_t color, uint8_t dir);
 void rgb_marquee_usb_open_symmetric(uint8_t color);
