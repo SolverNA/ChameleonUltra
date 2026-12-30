@@ -1,96 +1,102 @@
-# Chameleon Ultra: состояние fork
+**English** · [Русский](README.ru.md)
 
-Fork [официального ChameleonUltra](https://github.com/RfidResearchGroup/ChameleonUltra).
-Текущая рабочая ветка — `perf/reader-pipeline`: эксперименты с обычным чтением
-Classic 1K с **уже известными ключами**. Исправление индикации батареи ведётся отдельно.
-Исходная база — `5c99d4a39b424cc67ae82bbcfc8ba5ec8f69bf9c`.
-Структура официального проекта и лицензия сохранены.
+# Chameleon Ultra: fork status
 
-## Что проверено и что ещё кандидат
+A fork of the [official ChameleonUltra project](https://github.com/RfidResearchGroup/ChameleonUltra).
+The main working branch, `perf/reader-pipeline`, explores ordinary, read-only
+Classic 1K reads with **supplied, already known keys**. The battery display fix is separate.
+Original base: `5c99d4a39b424cc67ae82bbcfc8ba5ec8f69bf9c`.
+The official project structure and license are preserved.
 
-| Этап | Статус | Границы проверки |
+## Tested versions and candidates
+
+| Stage | Status | Validation limits |
 |---|---|---|
-| [V9: релиз и плагин](https://github.com/SolverNA/ChameleonUltra/releases/tag/reader-v9) | **Опубликован, tested** | USB и Linux BLE; пакетный формат 1. iPhone не проверен |
-| V10 — `edc75dc` | **Контрольный срез исходников, tested USB** | Перестановка USB dispatch; заметного выигрыша не измерено |
-| V11 — `c8dfc6b` | **Последняя аппаратно проверенная версия** | Форматы 1/2, USB и Linux BLE; одна карта |
-| V12 — `be0890d` | **Candidate: собрана, не прошита** | BLE-настройки и диагностика; аппаратная проверка впереди |
-| Батарейная индикация — `7063ee5` | **Отдельный candidate: собран, не прошит** | Selfcheck, независимое ревью и Ultra APP-only build прошли; на устройстве не проверен |
+| [V9: release and plugin](https://github.com/SolverNA/ChameleonUltra/releases/tag/reader-v9) | **Published, tested** | USB and Linux BLE; batch format 1. Not verified on iPhone |
+| V10 — `edc75dc` | **Source checkpoint, USB tested** | USB dispatch reordering; no measurable speed gain |
+| V11 — `c8dfc6b` | **Latest hardware-tested version** | Formats 1/2, USB and Linux BLE; one card |
+| V12 — `be0890d` | **Candidate: built, not flashed** | BLE settings and diagnostics; hardware validation pending |
+| Battery display — `7063ee5` | **Separate candidate: built, not flashed** | Selfcheck, independent review and Ultra APP-only build passed; not hardware-tested |
 
-Числа ниже — время полного чтения 64 блоков, по одному запуску на режим/транспорт:
+Full 64-block read times below are from one run per mode and transport:
 
-| Версия и режим | USB, с | Linux BLE, с |
+| Version and mode | USB, s | Linux BLE, s |
 |---|---:|---:|
-| V9, пачки по 4 | 1.786 | 2.396 |
-| V11, формат 2, пачки по 4 | 0.651 | 1.441 |
-| V11, формат 2, пачки по 32 | — | 0.688 |
+| V9, batches of 4 | 1.786 | 2.396 |
+| V11, format 2, batches of 4 | 0.651 | 1.441 |
+| V11, format 2, batches of 32 | — | 0.688 |
 
-Данные чтения совпали со свежим контролем 1024 байта; режим, слот и 21 запись
-настроек сохранены. Эти замеры не подтверждают результат на iPhone или других картах.
-Методика, остальные измерения и ограничения — в [истории](benchmarks/history.json),
-раздел `versions` → V9–V11.
+Read data matched a fresh 1024-byte reference; device mode, slot and 21 settings
+records were preserved. These measurements do not establish results on iPhone or other cards.
+See the [history](benchmarks/history.json), `versions` → V9–V11, for methodology,
+other measurements and limits.
 
-## Плагин: выбирайте под версию прошивки
+## Match the plugin to the firmware
 
-**Текущие [Lua](software/plugins/known-key-batch-read.lua) и
-[импортируемый JSON](software/plugins/known-key-batch-read.plugin.json) требуют V11+**
-и формат 2. Плагин из опубликованного релиза V9 использует формат 1 и остаётся
-вариантом для V9. Обновлять GUI для этих плагинов не требуется.
+**The current [Lua source](software/plugins/known-key-batch-read.lua) and
+[importable JSON](software/plugins/known-key-batch-read.plugin.json) require V11+**
+and format 2. The plugin published with V9 uses format 1 and remains the option
+for V9. These plugins do not require a GUI update.
+Updated plugin messages are English first, with Russian on the second line; released artifacts retain their original language.
 
-Источник ключей — полная сохранённая Classic 1K с известными A/B всех секторов.
-Плагин читает по четыре блока, проверяет карту до и после чтения, при отказе A
-пробует только предоставленный B этого блока. Сохраняет новую запись только после
-всех 64 блоков. Режим чтения включается заранее: GUI Stop завершает Lua сразу,
-поэтому плагин не меняет режим/слот и не повторяет запрос после таймаута.
-Сам плагин на iPhone и принудительный fallback B аппаратно не проверены.
-Отладочные логи GUI могут содержать ключи и данные карты; их не публикуют.
+Keys come from a complete saved Classic 1K card with known A/B keys for every sector.
+The plugin reads four blocks per batch and checks card identity before and after the read.
+If A fails, it tries only the supplied B key for that block. It creates a new saved
+card only after all 64 blocks have been read. Reader mode must be enabled beforehand:
+GUI Stop terminates Lua immediately, so the plugin leaves mode and slot unchanged
+and does not retry timed-out requests.
+The plugin itself on iPhone and forced B fallback have not been hardware-tested.
+GUI debug logs may contain keys and card data; do not publish them.
 
-## Отдельное исправление батареи
+## Separate battery display fix
 
-Ветка `fix/battery-display-standalone` основана на чистой исходной `5c99d4a`:
-исходники `7063ee5`, описание проверки `87d624c`. Она включает перенос первоначального
-исправления `6bff776` и защиту LED от внешнего поля. В `perf/reader-pipeline`
-это исправление **не интегрировано** и на устройство **не прошито**.
+Branch `fix/battery-display-standalone` starts from the clean original base `5c99d4a`:
+source `7063ee5`, validation notes `87d624c`. It contains a port of the initial
+fix `6bff776` and protects LED ownership when an external field appears. The fix is
+**not integrated** into `perf/reader-pipeline` and has **not been flashed**.
 
-Убраны ожидание первого ADC-результата в цикле и задержки шагов индикации;
-0% считается валидным измерением. Прежнее ожидание остановки PWM сохранено.
-Совместимость с более новым upstream, где уже есть отдельный battery-health UX,
-ещё не проверена.
+The display no longer waits in a loop for the first ADC result or uses delays
+between animation steps. A 0% reading is valid. The existing PWM stop wait remains.
+Newer upstream `65b5e613e94f0f2cfda3d8b0978b94c547ee4970` has a different
+battery-health UI and shutdown behavior. The fix is **not yet adapted** to that base;
+it must not be ported wholesale.
 
-## Где что лежит
+## Repository map
 
-| Путь | Назначение |
+| Path | Contents |
 |---|---|
-| [firmware/](firmware/) | Прошивка, её сборочные файлы и проверки C на ПК |
-| [software/](software/) | Официальный CLI и плагины GUI |
-| [tools/reader/](tools/reader/) | Вспомогательные инструменты измерений и сборки |
-| [benchmarks/history.json](benchmarks/history.json) | Подробный журнал версий, измерений и решений |
-| [hardware/](hardware/), [resource/](resource/) | Аппаратные материалы и ресурсы проекта |
-| [docs/](docs/) | Указатель на официальную документацию |
+| [firmware/](firmware/) | Firmware, build files and host C checks |
+| [software/](software/) | Official CLI and GUI plugins |
+| [tools/reader/](tools/reader/) | Measurement and build utilities |
+| [benchmarks/history.json](benchmarks/history.json) | Detailed version, measurement and decision history |
+| [hardware/](hardware/), [resource/](resource/) | Hardware materials and project resources |
+| [docs/](docs/) | Pointer to the official documentation |
 
-Обычное чтение с предоставленными ключами измеряют
-[benchmark_dump.py](tools/reader/benchmark_dump.py) и
-[benchmark_batch.py](tools/reader/benchmark_batch.py); данные карты и ключи в их JSON не выводятся.
-Пользовательская документация — [официальная Wiki](https://github.com/RfidResearchGroup/ChameleonUltra/wiki).
+[benchmark_dump.py](tools/reader/benchmark_dump.py) and
+[benchmark_batch.py](tools/reader/benchmark_batch.py) measure ordinary reads with
+supplied keys; their JSON output excludes card data and keys.
+User documentation: [official Wiki](https://github.com/RfidResearchGroup/ChameleonUltra/wiki).
 
-## История и будущие upstream PR
+## History and future upstream PRs
 
-Предыдущие этапы V1–V8, отклонённый GUI-эксперимент, откат V2, исходные коммиты,
-ограничения и отложенные решения сохранены в [журнале](benchmarks/history.json)
-(`versions`, `shared_decisions`, `pending`) и существующих коммитах,
-[тегах](https://github.com/SolverNA/ChameleonUltra/tags) и
-[релизах](https://github.com/SolverNA/ChameleonUltra/releases).
-Подробности прежней сборки и её проверки сохранены в
-[README контрольного среза 411f9d8](https://github.com/SolverNA/ChameleonUltra/blob/411f9d86665a6a83557e65d35147b06ed67872e6/README.md);
-действующий сценарий — [tools/reader/build.sh](tools/reader/build.sh).
-Журнал содержит ранние планы и состояния этапов; текущие статусы приведены выше.
-Наличие записи не означает готовность изменения к переносу.
+Earlier stages V1–V8, the rejected GUI experiment, the V2 rollback, source commits,
+limits and deferred decisions remain in the [history](benchmarks/history.json)
+(`versions`, `shared_decisions`, `pending`), existing commits,
+[tags](https://github.com/SolverNA/ChameleonUltra/tags) and
+[releases](https://github.com/SolverNA/ChameleonUltra/releases).
+Earlier build details and validation are preserved in the
+[README at checkpoint 411f9d8](https://github.com/SolverNA/ChameleonUltra/blob/411f9d86665a6a83557e65d35147b06ed67872e6/README.md);
+the build script is [tools/reader/build.sh](tools/reader/build.sh).
+The immutable [benchmarks/history.json](benchmarks/history.json) archive retains its original languages, including Russian.
+It contains earlier plans and intermediate states; current status is listed above.
+A history entry does not imply that a change is ready to port.
 
-Для будущего upstream review: **один исправленный дефект — отдельная ветка**,
-исходная структура проекта, явно указанные проверки и ограничения.
-Исследовательские README, журнал и артефакты не являются обязательной частью firmware PR.
-Совместимость с актуальной официальной базой проверяется отдельно; текущие ветки
-не объявлены готовыми к PR. **Upstream PR не подан.**
+For future upstream review: **one fix per branch**, the original project structure,
+and explicit validation results and limits. Research READMEs, history and artifacts
+are not required parts of a firmware PR. Compatibility with current upstream must
+be assessed separately; the current branches are not declared PR-ready.
+**No upstream PR has been submitted.**
 
-Основная ветка форка — `perf/reader-pipeline`; `reader-speed` сохраняет ранний этап.
-Отдельные ветки изменений остаются для проверки и будущих PR.
-Ветки, теги и история сохраняются без переписывания.
+The fork's main branch is `perf/reader-pipeline`; `reader-speed` preserves an earlier stage.
+Individual change branches remain available for review and future PRs.
+Branches, tags and history are retained without rewriting.
