@@ -1,14 +1,17 @@
-# Исправление индикации батареи
+# Battery display fix
 
-Отдельная ветка `fix/battery-display-standalone` от исходной базы `5c99d4a`.
-Изменения ограничены готовностью измерения ADC и управлением светодиодами.
+[English](README.md) | [Русский](README.ru.md)
 
-- Уровень `0%` считается корректным измерением; ожидание первого измерения не блокирует основной цикл.
-- Мигание и заполнение индикатора обновляются по RTC; активная эмуляция получает приоритет над батарейной анимацией.
-- История: `21c20da` — ADC и анимация; `7063ee5` — владение светодиодами и защита от прерываний.
-- Проверено: `python3 firmware/tests/test_battery_display.py`, сборка Ultra и состав пакета APP-only. Исходники сборки: `7063ee5`, версия `v2.2.0-66-g7063ee5`.
+This branch contains an isolated battery display fix for the original `5c99d4a` codebase. Code changes are limited to ADC measurement readiness and LED control.
 
-На устройстве не проверено и не прошито. Эта ветка использует исходную базу проекта; более новый battery-health UI из `upstream/main` сюда не переносился. Прежнее ожидание остановки PWM сохранено.
+- A reading of `0%` is valid. Waiting for the first measurement no longer blocks the main loop.
+- Blinking and LED fill advance using RTC ticks. Active tag emulation takes priority over the battery display, with guarded LED updates to handle interrupts.
+- Source history: `21c20da` adds ADC readiness and the display state machine; `7063ee5` fixes LED ownership and interrupt handling.
+- Historical validation at `7063ee5`: code review and `python3 firmware/tests/test_battery_display.py` passed. The Ultra firmware built successfully, and the APP-only package contents were verified. Build version: `v2.2.0-66-g7063ee5`.
+
+This fix has **not been tested on hardware or flashed**. An audit of upstream commit `65b5e613e94f0f2cfda3d8b0978b94c547ee4970` found newer battery-health display and low-battery shutdown behavior; this fix has not been adapted to that UX. The existing blocking wait for PWM to stop is retained.
+
+## Upstream project overview
 
 ![logo](docs/images/ultra-logo.png)
 
