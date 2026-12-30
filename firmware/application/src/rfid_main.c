@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include "rfid_main.h"
 #include "rgb_marquee.h"
+#include "app_util_platform.h"
 
 //The current mode of the device
 device_mode_t rfid_state = DEVICE_MODE_NONE;
@@ -92,11 +93,15 @@ void light_up_by_slot(void) {
 
 // Restore the base indicator before a new action takes over; cancel itself never draws.
 void cancel_battery_display(void) {
+    CRITICAL_REGION_ENTER();
     if (rgb_marquee_battery_is_active()) {
         rgb_marquee_battery_cancel();
-        set_slot_light_color(get_color_by_slot(tag_emulation_get_slot()));
-        light_up_by_slot();
+        if (!g_is_tag_emulating) {
+            set_slot_light_color(get_color_by_slot(tag_emulation_get_slot()));
+            light_up_by_slot();
+        }
     }
+    CRITICAL_REGION_EXIT();
 }
 
 /**

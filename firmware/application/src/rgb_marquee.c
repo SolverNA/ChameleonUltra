@@ -91,7 +91,6 @@ static void battery_begin_fill(uint32_t now, uint8_t percentage) {
 }
 
 void rgb_marquee_battery_start(uint32_t now, bool ready, uint8_t percentage) {
-    rgb_marquee_stop();
     battery_clear_leds();
     m_battery_display.changed_at = now;
     m_battery_display.phase = BATTERY_WAIT_OFF;

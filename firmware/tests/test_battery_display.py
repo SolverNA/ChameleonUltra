@@ -28,6 +28,13 @@ MOCKS = r'''
 #define RGB_LIST_NUM 8
 #define RGB_RED 0
 #define RGB_CYAN 5
+#define RGB_GREEN 1
+static unsigned critical_depth;
+static bool g_is_tag_emulating, field_on_enter, field_on_exit, field_on_stop, require_protected_gpio;
+static void critical_enter(void);
+static void critical_exit(void);
+#define CRITICAL_REGION_ENTER() critical_enter()
+#define CRITICAL_REGION_EXIT() critical_exit()
 #define APP_TIMER_TICKS(ms) (((uint32_t)(ms) * 16384U + 500U) / 1000U)
 #define RTC_MASK 0xFFFFFFU
 static uint32_t now;
@@ -36,13 +43,24 @@ static uint32_t app_timer_cnt_diff_compute(uint32_t a, uint32_t b) { return (a -
 static uint32_t pins[8] = {0, 1, 2, 3, 4, 5, 6, 7};
 static unsigned lit, color, writes, stopped, restored, usb_draws;
 static uint32_t *hw_get_led_array(void) { return pins; }
-static void nrf_gpio_pin_set(uint32_t pin) { assert(pin < 8); lit |= 1U << pin; writes++; }
-static void nrf_gpio_pin_clear(uint32_t pin) { assert(pin < 8); lit &= ~(1U << pin); writes++; }
-static void set_slot_light_color(uint8_t c) { color = c; writes++; }
+static void nrf_gpio_pin_set(uint32_t pin) { assert(pin < 8); assert(!require_protected_gpio || critical_depth); lit |= 1U << pin; writes++; }
+static void nrf_gpio_pin_clear(uint32_t pin) { assert(pin < 8); assert(!require_protected_gpio || critical_depth); lit &= ~(1U << pin); writes++; }
+static void set_slot_light_color(uint8_t c) { assert(!require_protected_gpio || critical_depth); color = c; writes++; }
+static void field_irq(void) { assert(critical_depth == 0); g_is_tag_emulating = true; color = RGB_GREEN; writes++; }
+static void critical_enter(void) {
+    assert(critical_depth == 0);
+    if (field_on_enter) { field_on_enter = false; field_irq(); }
+    critical_depth++;
+}
+static void critical_exit(void) {
+    assert(critical_depth == 1); critical_depth--;
+    if (field_on_exit) { field_on_exit = false; field_irq(); }
+}
 static int pwm0_ins;
 static uint8_t rgb_marquee_usb_idle_step, rgb_marquee_usb_open_step;
-static void nrfx_pwm_stop(void *p, bool wait) { (void)p; (void)wait; stopped++; }
-static void nrfx_pwm_uninit(void *p) { (void)p; }
+static void nrfx_pwm_stop(void *p, bool wait) { (void)p; (void)wait; assert(critical_depth == 0); stopped++;
+    if (field_on_stop) { field_on_stop = false; field_irq(); } }
+static void nrfx_pwm_uninit(void *p) { (void)p; assert(critical_depth == 0); }
 void rgb_marquee_battery_cancel(void);
 static bool m_is_field_on, g_usb_port_opened, g_usb_led_marquee_enable = true;
 static uint8_t tag_emulation_get_slot(void) { return 3; }
@@ -179,6 +197,27 @@ int main(void) {
     rgb_marquee_battery_cancel(); m_is_field_on = true;
     before = writes; old_stopped = stopped; show_battery();
     assert(m_is_field_on && !rgb_marquee_battery_is_active() && writes == before && stopped == old_stopped);
+    m_is_field_on = false;
+    /* Field IRQ pending before the guarded tick wins; battery relinquishes without repainting. */
+    g_is_tag_emulating = false; show_battery(); assert(rgb_marquee_battery_is_active());
+    before = writes; field_on_enter = true; require_protected_gpio = true;
+    process_battery_display();
+    assert(!rgb_marquee_battery_is_active() && color == RGB_GREEN && writes == before + 1);
+    before = writes; process_battery_display(); assert(writes == before);
+    old_restored = restored; blink_usb_led_status(); assert(writes == before && restored == old_restored);
+    old_stopped = stopped; show_battery(); assert(writes == before && stopped == old_stopped);
+    /* A field beginning while PWM stops is checked again before any battery GPIO write. */
+    g_is_tag_emulating = false; field_on_stop = true; before = writes; show_battery();
+    assert(color == RGB_GREEN && !rgb_marquee_battery_is_active() && writes == before + 1);
+    /* A pending field IRQ after the atomic tick paints last, then cancels on the next tick. */
+    g_is_tag_emulating = false; show_battery();
+    field_on_exit = true; process_battery_display(); assert(color == RGB_GREEN);
+    before = writes; process_battery_display(); assert(!rgb_marquee_battery_is_active() && writes == before);
+    /* Generic button/reader cancellation must not restore a slot over an external field. */
+    g_is_tag_emulating = false; show_battery(); field_irq();
+    before = writes; old_restored = restored; cancel_battery_display();
+    assert(!rgb_marquee_battery_is_active() && color == RGB_GREEN && writes == before && restored == old_restored);
+    assert(critical_depth == 0);
     return 0;
 }
 '''
@@ -199,7 +238,7 @@ def main():
         (cmd, "before_reader_run", "cancel_battery_display();"),
     ]:
         assert function(source, name).split("{", 1)[1].lstrip().startswith(first)
-    assert "rgb_marquee_battery_process(" in function(app, "main")
+    assert "process_battery_display();" in function(app, "main")
     assert "bsp_delay" not in function(app, "show_battery")
     assert "rgb_marquee_battery_cancel();" in function(rgb, "rgb_marquee_reset")
     start = rgb.index("// Main-loop owned;")
@@ -207,6 +246,7 @@ def main():
     ready = "static volatile bool m_battery_level_ready = false;\n" + function(ble, "battery_level_is_ready")
     code = (MOCKS + ready + function(rgb, "rgb_marquee_stop") + battery +
             function(ble, "battery_level_meas_timeout_handler") + function(app, "show_battery") +
+            function(app, "process_battery_display") +
             function(rfid, "cancel_battery_display") + function(rfid, "apply_slot_change") +
             function(app, "blink_usb_led_status") + CASES)
     with tempfile.TemporaryDirectory() as directory:
@@ -216,7 +256,7 @@ def main():
         subprocess.run([os.environ.get("CC", "cc"), "-std=gnu11", "-Wall", "-Wextra", "-Werror",
                         str(source), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
-    print("Battery display: actual C readiness, zero%, timing/wrap, HOLD/cancel, USB ownership and field priority passed")
+    print("Battery display: actual C readiness, zero%, timing/wrap, HOLD/cancel, USB ownership and guarded external-field priority passed")
 
 
 if __name__ == "__main__":

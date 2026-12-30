@@ -597,10 +597,25 @@ static void cycle_slot(bool dec) {
 }
 
 static void show_battery(void) {
-    if (!m_is_field_on) {
+    if (m_is_field_on || g_is_tag_emulating) return;
+    // PWM stop may wait for an IRQ; keep it outside the protected GPIO update.
+    rgb_marquee_stop();
+    CRITICAL_REGION_ENTER();
+    if (!m_is_field_on && !g_is_tag_emulating) {
         bool ready = battery_level_is_ready();
         rgb_marquee_battery_start(app_timer_cnt_get(), ready, percentage_batt_lvl);
     }
+    CRITICAL_REGION_EXIT();
+}
+
+static void process_battery_display(void) {
+    CRITICAL_REGION_ENTER();
+    if (m_is_field_on || g_is_tag_emulating) rgb_marquee_battery_cancel();
+    else {
+        bool ready = battery_level_is_ready();
+        rgb_marquee_battery_process(app_timer_cnt_get(), ready, percentage_batt_lvl);
+    }
+    CRITICAL_REGION_EXIT();
 }
 
 #if defined(PROJECT_CHAMELEON_ULTRA)
@@ -930,8 +945,8 @@ static void blink_usb_led_status(void) {
     uint8_t color = get_color_by_slot(slot);
     uint8_t dir = slot > 3 ? 1 : 0;
     static bool is_working = false;
-    if (rgb_marquee_battery_is_active()) {
-        is_working = false; // Battery start already stopped PWM; do not restore the slot over it.
+    if (rgb_marquee_battery_is_active() || g_is_tag_emulating) {
+        is_working = false; // Relinquish ownership without restoring over battery or field LEDs.
         return;
     }
     if (nrfx_power_usbstatus_get() == NRFX_POWER_USB_STATE_DISCONNECTED) {
@@ -1023,8 +1038,7 @@ int main(void) {
         lesc_event_process();
         // Button event process
         button_press_process();
-        bool battery_ready = battery_level_is_ready();
-        rgb_marquee_battery_process(app_timer_cnt_get(), battery_ready, percentage_batt_lvl);
+        process_battery_display();
 
 #if defined(PROJECT_CHAMELEON_ULTRA)
         // Field generator rainbow animation
