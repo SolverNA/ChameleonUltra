@@ -163,6 +163,14 @@ int main(void) {
     check_wire(&info);
     event.header.evt_id = BLE_GAP_EVT_CONNECTED; link_info_on_gap_event(&event);
     info = snapshot(); assert(info.connected && !info.notification_success_count);
+    /* A new peer must not inherit the previous connection's negotiated MTU. */
+    m_ble_nus_max_data_len = 244;
+    link_info_on_gap_event(&event);
+    assert(m_ble_nus_max_data_len == 20 && snapshot().att_mtu == 23);
+    gatt_evt_handler(NULL, &gatt);
+    assert(m_ble_nus_max_data_len == 244 && snapshot().att_mtu == 247);
+    event.header.evt_id = BLE_GAP_EVT_DISCONNECTED; link_info_on_gap_event(&event);
+    assert(m_ble_nus_max_data_len == 20 && snapshot().att_mtu == 23);
     return 0;
 }
 '''

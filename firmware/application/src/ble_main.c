@@ -116,10 +116,12 @@ static void link_info_on_gap_event(ble_evt_t const *event) {
     ble_gap_conn_params_t const *params;
     switch (event->header.evt_id) {
         case BLE_GAP_EVT_CONNECTED:
+            m_ble_nus_max_data_len = BLE_GATT_ATT_MTU_DEFAULT - 3;
             m_link_info = (ble_link_info_t){ .schema = 1, .connected = 1, .att_mtu = BLE_GATT_ATT_MTU_DEFAULT };
             params = &gap->params.connected.conn_params;
             break;
         case BLE_GAP_EVT_DISCONNECTED:
+            m_ble_nus_max_data_len = BLE_GATT_ATT_MTU_DEFAULT - 3;
             m_link_info = (ble_link_info_t){ .schema = 1, .att_mtu = BLE_GATT_ATT_MTU_DEFAULT };
             return;
         case BLE_GAP_EVT_CONN_PARAM_UPDATE:
