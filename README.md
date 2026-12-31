@@ -17,6 +17,7 @@ The official project structure and license are preserved.
 | V11 — `c8dfc6b` | **Latest hardware-tested version** | Formats 1/2, USB and Linux BLE; one card |
 | V12 — `be0890d` | **Candidate: built, not flashed** | BLE settings and diagnostics; hardware validation pending |
 | Battery display — `7063ee5` | **Separate candidate: built, not flashed** | Selfcheck, independent review and Ultra APP-only build passed; not hardware-tested |
+| [ADC readiness — `d35e62a`](https://github.com/SolverNA/ChameleonUltra/tree/fix/battery-adc-readiness) | **Separate candidate: tested and built, not flashed** | Based on official `65b5e61`; focused host checks, independent review and Ultra/Lite builds passed |
 
 Full 64-block read times below are from one run per mode and transport:
 
@@ -48,7 +49,20 @@ and does not retry timed-out requests.
 The plugin itself on iPhone and forced B fallback have not been hardware-tested.
 GUI debug logs may contain keys and card data; do not publish them.
 
-## Separate battery display fix
+## Separate battery fixes
+
+### ADC readiness on the newer official base
+
+The [ADC readiness fix](https://github.com/SolverNA/ChameleonUltra/tree/fix/battery-adc-readiness)
+is one independent commit, `d35e62a`, on official base `65b5e61`.
+It separates a completed ADC measurement from its percentage value, so a valid 0%
+reading no longer keeps the battery display waiting. The existing health display,
+zero-LED formula and two-sample low-battery shutdown with a 1-second recheck are preserved.
+Focused actual-C checks and application builds passed for Ultra and Lite; independent
+review found no blockers. The first-measurement wait and animation delays still block.
+This fix is **not hardware-tested, flashed or integrated** into `perf/reader-pipeline`.
+
+### Earlier display prototype
 
 Branch `fix/battery-display-standalone` starts from the clean original base `5c99d4a`:
 source `7063ee5`, validation notes `87d624c`. It contains a port of the initial
