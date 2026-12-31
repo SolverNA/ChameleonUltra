@@ -18,6 +18,7 @@ The official project structure and license are preserved.
 | V12 — `be0890d` | **Candidate: built, not flashed** | BLE settings and diagnostics; hardware validation pending |
 | Battery display — `7063ee5` | **Separate candidate: built, not flashed** | Selfcheck, independent review and Ultra APP-only build passed; not hardware-tested |
 | [ADC readiness — `d35e62a`](https://github.com/SolverNA/ChameleonUltra/tree/fix/battery-adc-readiness) | **Separate candidate: tested and built, not flashed** | Based on official `65b5e61`; focused host checks, independent review and Ultra/Lite builds passed |
+| [Cooperative ADC wait — `b4b6fac`](https://github.com/SolverNA/ChameleonUltra/tree/fix/battery-display-wait) | **Separate candidate: tested and built, not flashed** | Extends `d35e62a`; focused host checks, independent review and Ultra/Lite builds passed |
 
 Full 64-block read times below are from one run per mode and transport:
 
@@ -64,6 +65,17 @@ This fix is **not hardware-tested, flashed or integrated** into `perf/reader-pip
 [Ultra APP-only preview and validation metadata](https://github.com/SolverNA/ChameleonUltra/releases/tag/battery-adc-readiness-preview)
 are available. The preview uses the official upstream base plus this isolated fix;
 custom reader-pipeline changes remain separate.
+
+### Cooperative wait for the first ADC measurement
+
+The [follow-up fix](https://github.com/SolverNA/ChameleonUltra/tree/fix/battery-display-wait)
+at `b4b6fac` returns control to the main loop while waiting for the first sample.
+It uses existing RTC processing for 100 ms red/off phases, defers ordinary sleep
+until the measurement, and protects low-battery shutdown against timer-restart races.
+Health/fill/close and PWM waits remain blocking. The existing ordinary 4-second
+sleep can end the logical 5-second hold early on battery power.
+[Ultra APP-only preview and validation metadata](https://github.com/SolverNA/ChameleonUltra/releases/tag/battery-display-wait-preview)
+are published separately; this fix is **not hardware-tested, flashed or integrated** into the pipeline.
 
 ### Earlier display prototype
 
