@@ -699,8 +699,8 @@ static void show_battery(void) {
     };
     rgb_marquee_stop();
     uint32_t *led_pins = hw_get_led_array();
-    // if still in the first 4s after boot, blink red while waiting for battery info
-    while (percentage_batt_lvl == 0) {
+    // Wait for a completed measurement; 0% is a valid battery level.
+    while (!battery_level_is_ready()) {
         for (int i = 0; i < RGB_LIST_NUM; i++) {
             nrf_gpio_pin_clear(led_pins[i]);
         }
