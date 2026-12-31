@@ -133,12 +133,13 @@ while next_block < 64 do
     for index, result in ipairs(results) do
         local operation = operations[index]
         if result.status ~= 0 then
-            assert(result.status == 6, "Could not read a block.\nНе прочитан блок " .. tostring(operation.block)
+            assert(result.status == 6, "Could not read block " .. tostring(operation.block)
+                .. ": status " .. tostring(result.status) .. "\nНе прочитан блок " .. tostring(operation.block)
                 .. ": статус " .. tostring(result.status))
             local fallback = batch({{block = operation.block, kind = 97,
                 key = keys[math.floor(operation.block / 4) + 1].b}})
             assert(#fallback == 1 and fallback[1].status == 0,
-                "Could not read a block with saved Key B.\nНе прочитан блок сохранённым ключом B: " .. tostring(operation.block))
+                "Could not read block " .. tostring(operation.block) .. " with saved Key B.\nНе прочитан блок сохранённым ключом B: " .. tostring(operation.block))
             result = fallback[1]
         end
         assert(data[operation.block + 1] == nil, "Duplicate batch-read block.\nПовторный блок пакетного чтения.")
@@ -146,7 +147,7 @@ while next_block < 64 do
         completed = completed + 1
         next_block = operation.block + 1
     end
-    api.ui.snackbar("Blocks read (out of 64):\nПрочитано блоков: " .. tostring(completed) .. " / 64")
+    api.ui.snackbar("Blocks read: " .. tostring(completed) .. " / 64\nПрочитано блоков: " .. tostring(completed) .. " / 64")
 end
 assert(completed == 64 and #data == 64, "Incomplete card. The result was not saved.\nНеполная карта. Результат не сохранён.")
 for sector = 0, 15 do
@@ -160,4 +161,5 @@ local card = {name = reference.name .. " (batch read)", uid = expected_uid, tag 
     sak = identity.sak, atqa = identity.atqa, ats = identity.ats, data = data}
 -- Omit the reference ID: cards.save creates a new entry and preserves the source.
 api.cards.save(card)
-api.ui.info("Read all 64 blocks. Created a new saved card:\nПрочитаны все 64 блока. Создана новая сохранённая карта: " .. card.name)
+api.ui.info("Read all 64 blocks. Created a new saved card: " .. card.name
+    .. "\nПрочитаны все 64 блока. Создана новая сохранённая карта: " .. card.name)
