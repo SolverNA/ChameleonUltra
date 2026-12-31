@@ -61,6 +61,9 @@ zero-LED formula and two-sample low-battery shutdown with a 1-second recheck are
 Focused actual-C checks and application builds passed for Ultra and Lite; independent
 review found no blockers. The first-measurement wait and animation delays still block.
 This fix is **not hardware-tested, flashed or integrated** into `perf/reader-pipeline`.
+[Ultra APP-only preview and validation metadata](https://github.com/SolverNA/ChameleonUltra/releases/tag/battery-adc-readiness-preview)
+are available. The preview uses the official upstream base plus this isolated fix;
+custom reader-pipeline changes remain separate.
 
 ### Earlier display prototype
 
