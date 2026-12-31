@@ -66,15 +66,26 @@ static bool m_is_a_btn_release = false;
 
 static bool m_system_off_processing = false;
 static bool m_battery_status_display_active = false;
-static bool m_battery_status_display_pending_adc = false;
-static bool m_battery_status_display_pending_red = false;
-static uint32_t m_battery_status_display_pending_changed_at = 0;
+typedef enum {
+    BATTERY_DISPLAY_IDLE,
+    BATTERY_DISPLAY_WAIT_OFF,
+    BATTERY_DISPLAY_WAIT_RED,
+    BATTERY_DISPLAY_FILL,
+    BATTERY_DISPLAY_HEALTH_ON,
+    BATTERY_DISPLAY_HEALTH_OFF,
+    BATTERY_DISPLAY_HOLD,
+} battery_display_phase_t;
+static battery_display_phase_t m_battery_status_display_phase = BATTERY_DISPLAY_IDLE;
+static uint32_t m_battery_status_display_changed_at = 0;
+static uint8_t m_battery_status_display_target_leds = 0;
+static uint8_t m_battery_status_display_blinks_remaining = 0;
 static uint32_t m_battery_status_display_started_at = 0;
 static uint8_t m_battery_status_display_leds = 0;
 extern bool g_usb_led_marquee_enable;
 
 static void battery_status_display_restore_slot(void);
 static void battery_status_display_stop(void);
+static void battery_status_display_restart_sleep(void);
 static bool battery_status_display_cancel_on_button(void);
 static void battery_status_display_on_button_cancel(void);
 static void play_power_on_animation(uint8_t slot, uint8_t dir, uint8_t color);
@@ -681,13 +692,26 @@ static void battery_status_display_restore_slot(void) {
 }
 
 static void battery_status_display_stop(void) {
-    m_battery_status_display_pending_adc = false;
+    m_battery_status_display_phase = BATTERY_DISPLAY_IDLE;
     if (!g_is_low_battery_shutdown) battery_status_display_restore_slot();
     m_battery_status_display_active = false;
 }
 
+static bool battery_status_display_is_initial(void) {
+    return m_battery_status_display_phase != BATTERY_DISPLAY_IDLE &&
+           m_battery_status_display_phase != BATTERY_DISPLAY_HOLD;
+}
+
+static void battery_status_display_hold(void) {
+    m_battery_status_display_phase = BATTERY_DISPLAY_HOLD;
+    m_battery_status_display_started_at = app_timer_cnt_get();
+    // The original button action restarted idle sleep after the whole initial sequence.
+    battery_status_display_restart_sleep();
+}
+
 static void battery_status_display_begin(void) {
     if (g_is_low_battery_shutdown) return;
+    m_battery_status_display_active = true;
     static const uint8_t health_colors[] = {
         RGB_RED,
         RGB_YELLOW,
@@ -720,29 +744,17 @@ static void battery_status_display_begin(void) {
     if (nleds > RGB_LIST_NUM) {
         nleds = RGB_LIST_NUM;
     }
-    for (int i = 0; i < RGB_LIST_NUM; i++) {
-        if (i < nleds) {
-            nrf_gpio_pin_set(led_pins[i]);
-            bsp_delay_ms(50);
-        }
-    }
-    if (extra_blinks > 0U) {
-        for (uint8_t blink = 0U; blink < extra_blinks; blink++) {
-            bsp_delay_ms(180);
-            for (int i = 0; i < RGB_LIST_NUM; i++) {
-                nrf_gpio_pin_clear(led_pins[i]);
-            }
-            bsp_delay_ms(140);
-            for (int i = 0; i < RGB_LIST_NUM; i++) {
-                if (i < nleds) {
-                    nrf_gpio_pin_set(led_pins[i]);
-                }
-            }
-        }
-    }
-    m_battery_status_display_leds = nleds;
-    m_battery_status_display_active = true;
-    m_battery_status_display_started_at = app_timer_cnt_get();
+    m_battery_status_display_target_leds = nleds;
+    m_battery_status_display_blinks_remaining = extra_blinks;
+    m_battery_status_display_leds = 0;
+    if (nleds > 0) {
+        nrf_gpio_pin_set(led_pins[0]);
+        m_battery_status_display_leds = 1;
+        m_battery_status_display_phase = BATTERY_DISPLAY_FILL;
+    } else if (extra_blinks > 0) {
+        m_battery_status_display_phase = BATTERY_DISPLAY_HEALTH_ON;
+    } else battery_status_display_hold();
+    m_battery_status_display_changed_at = app_timer_cnt_get();
 }
 
 static void show_battery(void) {
@@ -751,14 +763,13 @@ static void show_battery(void) {
         battery_status_display_begin();
         return;
     }
+    m_battery_status_display_active = true;
     rgb_marquee_stop();
     uint32_t *led_pins = hw_get_led_array();
     for (int i = 0; i < RGB_LIST_NUM; i++) nrf_gpio_pin_clear(led_pins[i]);
     m_battery_status_display_leds = 0;
-    m_battery_status_display_pending_red = false;
-    m_battery_status_display_pending_changed_at = app_timer_cnt_get();
-    m_battery_status_display_pending_adc = true;
-    m_battery_status_display_active = true;
+    m_battery_status_display_changed_at = app_timer_cnt_get();
+    m_battery_status_display_phase = BATTERY_DISPLAY_WAIT_OFF;
 }
 
 static void play_power_on_animation(uint8_t slot, uint8_t dir, uint8_t color) {
@@ -780,7 +791,9 @@ static void play_power_on_animation(uint8_t slot, uint8_t dir, uint8_t color) {
 static void battery_status_display_restart_sleep(void) {
     // Do not let an ADC IRQ's critical shutdown be cancelled by an ordinary idle restart.
     CRITICAL_REGION_ENTER();
-    if (!m_is_field_on && !g_is_low_battery_shutdown) sleep_timer_start(SLEEP_DELAY_MS_BUTTON_CLICK);
+    if (!m_is_field_on && !g_is_low_battery_shutdown && !battery_status_display_is_initial()) {
+        sleep_timer_start(SLEEP_DELAY_MS_BUTTON_CLICK);
+    }
     CRITICAL_REGION_EXIT();
 }
 
@@ -795,34 +808,63 @@ static void battery_status_display_process(void) {
     }
 
     uint32_t now = app_timer_cnt_get();
-    if (m_battery_status_display_pending_adc) {
-        if (app_timer_cnt_diff_compute(now, m_battery_status_display_pending_changed_at) < APP_TIMER_TICKS(100)) return;
-        if (m_battery_status_display_pending_red && battery_level_is_ready()) {
-            m_battery_status_display_pending_adc = false;
-            battery_status_display_begin();
-            // The original button action restarted idle sleep after the whole initial sequence.
-            battery_status_display_restart_sleep();
-        } else {
-            uint32_t *led_pins = hw_get_led_array();
-            m_battery_status_display_pending_red = !m_battery_status_display_pending_red;
-            if (m_battery_status_display_pending_red) set_slot_light_color(RGB_RED);
-            for (int i = 0; i < RGB_LIST_NUM; i++) {
-                if (m_battery_status_display_pending_red) nrf_gpio_pin_set(led_pins[i]);
-                else nrf_gpio_pin_clear(led_pins[i]);
+    uint32_t elapsed = app_timer_cnt_diff_compute(now, m_battery_status_display_changed_at);
+    uint32_t *led_pins = hw_get_led_array();
+    switch (m_battery_status_display_phase) {
+        case BATTERY_DISPLAY_WAIT_OFF:
+        case BATTERY_DISPLAY_WAIT_RED:
+            if (elapsed < APP_TIMER_TICKS(100)) return;
+            if (m_battery_status_display_phase == BATTERY_DISPLAY_WAIT_RED && battery_level_is_ready()) {
+                battery_status_display_begin();
+                return;
             }
-            m_battery_status_display_leds = m_battery_status_display_pending_red ? RGB_LIST_NUM : 0;
-            m_battery_status_display_pending_changed_at = now;
-        }
-        return; // Hold starts only after the health/fill sequence, never during the ADC wait.
+            if (m_battery_status_display_phase == BATTERY_DISPLAY_WAIT_OFF) {
+                set_slot_light_color(RGB_RED);
+                for (int i = 0; i < RGB_LIST_NUM; i++) nrf_gpio_pin_set(led_pins[i]);
+                m_battery_status_display_leds = RGB_LIST_NUM;
+                m_battery_status_display_phase = BATTERY_DISPLAY_WAIT_RED;
+            } else {
+                for (int i = 0; i < RGB_LIST_NUM; i++) nrf_gpio_pin_clear(led_pins[i]);
+                m_battery_status_display_leds = 0;
+                m_battery_status_display_phase = BATTERY_DISPLAY_WAIT_OFF;
+            }
+            break;
+        case BATTERY_DISPLAY_FILL:
+            if (elapsed < APP_TIMER_TICKS(50)) return;
+            if (m_battery_status_display_leds < m_battery_status_display_target_leds) {
+                nrf_gpio_pin_set(led_pins[m_battery_status_display_leds++]);
+            } else if (m_battery_status_display_blinks_remaining > 0) {
+                m_battery_status_display_phase = BATTERY_DISPLAY_HEALTH_ON;
+            } else battery_status_display_hold();
+            break;
+        case BATTERY_DISPLAY_HEALTH_ON:
+            if (elapsed < APP_TIMER_TICKS(180)) return;
+            for (int i = 0; i < RGB_LIST_NUM; i++) nrf_gpio_pin_clear(led_pins[i]);
+            m_battery_status_display_leds = 0;
+            m_battery_status_display_phase = BATTERY_DISPLAY_HEALTH_OFF;
+            break;
+        case BATTERY_DISPLAY_HEALTH_OFF:
+            if (elapsed < APP_TIMER_TICKS(140)) return;
+            for (int i = 0; i < m_battery_status_display_target_leds; i++) nrf_gpio_pin_set(led_pins[i]);
+            m_battery_status_display_leds = m_battery_status_display_target_leds;
+            if (--m_battery_status_display_blinks_remaining == 0) battery_status_display_hold();
+            else m_battery_status_display_phase = BATTERY_DISPLAY_HEALTH_ON;
+            break;
+        case BATTERY_DISPLAY_HOLD:
+            if (app_timer_cnt_diff_compute(now, m_battery_status_display_started_at) >= APP_TIMER_TICKS(BATTERY_STATUS_DISPLAY_DURATION_MS)) {
+                battery_status_display_stop();
+            }
+            return;
+        default:
+            return;
     }
-    if (app_timer_cnt_diff_compute(now, m_battery_status_display_started_at) >= APP_TIMER_TICKS(BATTERY_STATUS_DISPLAY_DURATION_MS)) {
-        battery_status_display_stop();
-    }
+    // One transition per call: a busy main loop stretches frames instead of skipping them.
+    m_battery_status_display_changed_at = app_timer_cnt_get();
 }
 
 static void battery_status_display_sleep(void) {
-    // Keep servicing main while ordinary SYSTEM_OFF waits for the first sample.
-    if (m_battery_status_display_pending_adc && !g_is_low_battery_shutdown) nrf_pwr_mgmt_run();
+    // Keep servicing main while ordinary SYSTEM_OFF waits for the initial visual sequence.
+    if (battery_status_display_is_initial() && !g_is_low_battery_shutdown) nrf_pwr_mgmt_run();
     else sleep_system_run(system_off_enter, nrf_pwr_mgmt_run);
 }
 
