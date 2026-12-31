@@ -66,6 +66,9 @@ static bool m_is_a_btn_release = false;
 
 static bool m_system_off_processing = false;
 static bool m_battery_status_display_active = false;
+static bool m_battery_status_display_pending_adc = false;
+static bool m_battery_status_display_pending_red = false;
+static uint32_t m_battery_status_display_pending_changed_at = 0;
 static uint32_t m_battery_status_display_started_at = 0;
 static uint8_t m_battery_status_display_leds = 0;
 extern bool g_usb_led_marquee_enable;
@@ -678,11 +681,13 @@ static void battery_status_display_restore_slot(void) {
 }
 
 static void battery_status_display_stop(void) {
-    battery_status_display_restore_slot();
+    m_battery_status_display_pending_adc = false;
+    if (!g_is_low_battery_shutdown) battery_status_display_restore_slot();
     m_battery_status_display_active = false;
 }
 
-static void show_battery(void) {
+static void battery_status_display_begin(void) {
+    if (g_is_low_battery_shutdown) return;
     static const uint8_t health_colors[] = {
         RGB_RED,
         RGB_YELLOW,
@@ -699,18 +704,6 @@ static void show_battery(void) {
     };
     rgb_marquee_stop();
     uint32_t *led_pins = hw_get_led_array();
-    // Wait for a completed measurement; 0% is a valid battery level.
-    while (!battery_level_is_ready()) {
-        for (int i = 0; i < RGB_LIST_NUM; i++) {
-            nrf_gpio_pin_clear(led_pins[i]);
-        }
-        bsp_delay_ms(100);
-        set_slot_light_color(RGB_RED);
-        for (int i = 0; i < RGB_LIST_NUM; i++) {
-            nrf_gpio_pin_set(led_pins[i]);
-        }
-        bsp_delay_ms(100);
-    }
     battery_health_t battery_health = battery_health_from_measurement(
         batt_lvl_in_milli_volts,
         percentage_batt_lvl);
@@ -752,6 +745,22 @@ static void show_battery(void) {
     m_battery_status_display_started_at = app_timer_cnt_get();
 }
 
+static void show_battery(void) {
+    if (g_is_low_battery_shutdown) return;
+    if (battery_level_is_ready()) {
+        battery_status_display_begin();
+        return;
+    }
+    rgb_marquee_stop();
+    uint32_t *led_pins = hw_get_led_array();
+    for (int i = 0; i < RGB_LIST_NUM; i++) nrf_gpio_pin_clear(led_pins[i]);
+    m_battery_status_display_leds = 0;
+    m_battery_status_display_pending_red = false;
+    m_battery_status_display_pending_changed_at = app_timer_cnt_get();
+    m_battery_status_display_pending_adc = true;
+    m_battery_status_display_active = true;
+}
+
 static void play_power_on_animation(uint8_t slot, uint8_t dir, uint8_t color) {
     uint8_t animation_config = settings_get_animation_config();
     if (animation_config == SettingsAnimationModeFull) {
@@ -768,8 +777,15 @@ static void play_power_on_animation(uint8_t slot, uint8_t dir, uint8_t color) {
     light_up_by_slot();
 }
 
+static void battery_status_display_restart_sleep(void) {
+    // Do not let an ADC IRQ's critical shutdown be cancelled by an ordinary idle restart.
+    CRITICAL_REGION_ENTER();
+    if (!m_is_field_on && !g_is_low_battery_shutdown) sleep_timer_start(SLEEP_DELAY_MS_BUTTON_CLICK);
+    CRITICAL_REGION_EXIT();
+}
+
 static void battery_status_display_process(void) {
-    if (!m_battery_status_display_active) {
+    if (!m_battery_status_display_active || g_is_low_battery_shutdown) {
         return;
     }
 
@@ -779,9 +795,35 @@ static void battery_status_display_process(void) {
     }
 
     uint32_t now = app_timer_cnt_get();
+    if (m_battery_status_display_pending_adc) {
+        if (app_timer_cnt_diff_compute(now, m_battery_status_display_pending_changed_at) < APP_TIMER_TICKS(100)) return;
+        if (m_battery_status_display_pending_red && battery_level_is_ready()) {
+            m_battery_status_display_pending_adc = false;
+            battery_status_display_begin();
+            // The original button action restarted idle sleep after the whole initial sequence.
+            battery_status_display_restart_sleep();
+        } else {
+            uint32_t *led_pins = hw_get_led_array();
+            m_battery_status_display_pending_red = !m_battery_status_display_pending_red;
+            if (m_battery_status_display_pending_red) set_slot_light_color(RGB_RED);
+            for (int i = 0; i < RGB_LIST_NUM; i++) {
+                if (m_battery_status_display_pending_red) nrf_gpio_pin_set(led_pins[i]);
+                else nrf_gpio_pin_clear(led_pins[i]);
+            }
+            m_battery_status_display_leds = m_battery_status_display_pending_red ? RGB_LIST_NUM : 0;
+            m_battery_status_display_pending_changed_at = now;
+        }
+        return; // Hold starts only after the health/fill sequence, never during the ADC wait.
+    }
     if (app_timer_cnt_diff_compute(now, m_battery_status_display_started_at) >= APP_TIMER_TICKS(BATTERY_STATUS_DISPLAY_DURATION_MS)) {
         battery_status_display_stop();
     }
+}
+
+static void battery_status_display_sleep(void) {
+    // Keep servicing main while ordinary SYSTEM_OFF waits for the first sample.
+    if (m_battery_status_display_pending_adc && !g_is_low_battery_shutdown) nrf_pwr_mgmt_run();
+    else sleep_system_run(system_off_enter, nrf_pwr_mgmt_run);
 }
 
 static bool battery_status_display_cancel_on_button(void) {
@@ -804,9 +846,7 @@ static bool battery_status_display_cancel_on_button(void) {
 
 static void battery_status_display_on_button_cancel(void) {
     g_usb_led_marquee_enable = false;
-    if (!m_is_field_on) {
-        sleep_timer_start(SLEEP_DELAY_MS_BUTTON_CLICK);
-    }
+    battery_status_display_restart_sleep();
 }
 
 #if defined(PROJECT_CHAMELEON_ULTRA)
@@ -1135,10 +1175,8 @@ static void button_press_process(void) {
         }
         // Disable led marquee for usb at button pressed.
         g_usb_led_marquee_enable = false;
-        // Re-delay into hibernation (unless field is on)
-        if (!m_is_field_on) {
-            sleep_timer_start(SLEEP_DELAY_MS_BUTTON_CLICK);
-        }
+        // Re-delay into hibernation (unless field is on or low-battery shutdown is pending)
+        battery_status_display_restart_sleep();
     }
 }
 
@@ -1266,6 +1304,6 @@ int main(void) {
         // No task to process, system sleep enter.
         // If system idle sometime, we can enter deep sleep state.
         // Some task process done, we can enter cpu sleep state.
-        sleep_system_run(system_off_enter, nrf_pwr_mgmt_run);
+        battery_status_display_sleep();
     }
 }
