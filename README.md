@@ -19,6 +19,7 @@ The official project structure and license are preserved.
 | Battery display — `7063ee5` | **Separate candidate: built, not flashed** | Selfcheck, independent review and Ultra APP-only build passed; not hardware-tested |
 | [ADC readiness — `d35e62a`](https://github.com/SolverNA/ChameleonUltra/tree/fix/battery-adc-readiness) | **Separate candidate: tested and built, not flashed** | Based on official `65b5e61`; focused host checks, independent review and Ultra/Lite builds passed |
 | [Cooperative ADC wait — `b4b6fac`](https://github.com/SolverNA/ChameleonUltra/tree/fix/battery-display-wait) | **Separate candidate: tested and built, not flashed** | Extends `d35e62a`; focused host checks, independent review and Ultra/Lite builds passed |
+| [Cooperative initial animation — `8f683a7`](https://github.com/SolverNA/ChameleonUltra/tree/fix/battery-display-animation) | **Separate candidate: tested and built, not flashed** | Extends `b4b6fac`; focused host checks, independent review and Ultra/Lite builds passed |
 
 Full 64-block read times below are from one run per mode and transport:
 
@@ -75,6 +76,16 @@ until the measurement, and protects low-battery shutdown against timer-restart r
 Health/fill/close and PWM waits remain blocking. The existing ordinary 4-second
 sleep can end the logical 5-second hold early on battery power.
 [Ultra APP-only preview and validation metadata](https://github.com/SolverNA/ChameleonUltra/releases/tag/battery-display-wait-preview)
+are published separately; this fix is **not hardware-tested, flashed or integrated** into the pipeline.
+
+### Cooperative initial animation
+
+The [next fix](https://github.com/SolverNA/ChameleonUltra/tree/fix/battery-display-animation)
+at `8f683a7` also moves LED fill and health blinks to the existing RTC/main loop.
+Nominal 50/180/140 ms phases, zero-LED behavior, final-frame hold timing and consumed
+button cancellation are preserved. Ordinary sleep waits for all initial phases;
+low-battery shutdown retains priority. Closing, shared startup and PWM still block.
+[Ultra APP-only preview and validation metadata](https://github.com/SolverNA/ChameleonUltra/releases/tag/battery-display-animation-preview)
 are published separately; this fix is **not hardware-tested, flashed or integrated** into the pipeline.
 
 ### Earlier display prototype
